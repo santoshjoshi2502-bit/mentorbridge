@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MentorBot — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .chat-page { display:flex; flex-direction:column; height:calc(100vh - 140px); min-height:500px }
+    .chat-header-bot {
+      display:flex; align-items:center; gap:14px; padding:18px 24px;
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg);
+      margin-bottom:16px;
+    }
+    .bot-avatar {
+      width:48px; height:48px; border-radius:50%;
+      background:linear-gradient(135deg,var(--accent),var(--purple));
+      display:flex; align-items:center; justify-content:center;
+      font-size:22px; flex-shrink:0;
+      box-shadow:0 0 20px var(--accent-glow);
+    }
+    .bot-status { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--green); margin-top:2px }
+    .bot-status-dot { width:7px; height:7px; border-radius:50%; background:var(--green); animation:blink 2s ease infinite }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .messages-area {
+      flex:1; overflow-y:auto; padding:20px;
+      background:var(--bg); border:1px solid var(--border);
+      border-radius:var(--radius-lg); margin-bottom:16px;
+      display:flex; flex-direction:column; gap:14px;
+    }
+    .msg-wrap { display:flex; flex-direction:column; max-width:72%; gap:4px }
+    .msg-wrap.user { align-self:flex-end; align-items:flex-end }
+    .msg-wrap.bot { align-self:flex-start; align-items:flex-start }
+    .msg-bubble {
+      padding:11px 15px; border-radius:16px; font-size:14px; line-height:1.6;
+      white-space:pre-wrap; word-break:break-word;
+    }
+    .msg-wrap.user .msg-bubble { background:var(--accent); color:#fff; border-bottom-right-radius:3px }
+    .msg-wrap.bot .msg-bubble { background:var(--surface); color:var(--text); border-bottom-left-radius:3px; border:1px solid var(--border) }
+    .msg-time { font-size:10px; color:var(--text3) }
+    .typing-bubble { display:flex; align-items:center; gap:4px; padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:16px; border-bottom-left-radius:3px; width:fit-content }
+    .typing-dot { width:7px; height:7px; border-radius:50%; background:var(--text3); animation:tdot .9s ease infinite }
+    .typing-dot:nth-child(2) { animation-delay:.15s }
+    .typing-dot:nth-child(3) { animation-delay:.3s }
+    @keyframes tdot { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+    .input-row { display:flex; gap:10px; align-items:flex-end }
+    .chat-input-box {
+      flex:1; padding:12px 16px; background:var(--surface2);
+      border:1px solid var(--border); border-radius:var(--radius);
+      color:var(--text); font-size:14px; font-family:var(--font-body);
+      resize:none; outline:none; min-height:48px; max-height:120px;
+      transition:border-color .15s; line-height:1.5;
+    }
+    .chat-input-box:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow) }
+    .chat-input-box::placeholder { color:var(--text3) }
+    .suggestions-bar { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px }
+    .suggestion-chip {
+      padding:6px 14px; border-radius:100px; font-size:12px;
+      background:var(--surface); border:1px solid var(--border);
+      color:var(--text2); cursor:pointer; transition:.15s; white-space:nowrap;
+    }
+    .suggestion-chip:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-glow) }
+    .setup-notice {
+      padding:12px 16px; background:rgba(245,166,35,.06);
+      border:1px solid rgba(245,166,35,.25); border-radius:var(--radius-sm);
+      font-size:12px; color:var(--amber); margin-bottom:14px; display:none;
+    }
+    .msg-bubble strong { font-weight:600; color:inherit }
+    .msg-bubble code { background:rgba(255,255,255,.15); padding:1px 5px; border-radius:3px; font-family:var(--font-mono); font-size:12px }
+  </style>
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1 class="page-title">&#129302; MentorBot</h1>
+        <p class="page-subtitle">AI career assistant — ask anything about internships, skills & mentorship</p>
+      </div>
+
+      <!-- API key notice -->
+      <div class="setup-notice" id="setup-notice">
+        &#128273; MentorBot is running in <strong>offline mode</strong> (helpful pre-built answers).
+        For full AI: add <code>ANTHROPIC_API_KEY</code> to <code>backend/.env</code>.
+        <a href="https://console.anthropic.com/" target="_blank" style="color:var(--amber);margin-left:4px">Get free key →</a>
+      </div>
+
+      <div class="chat-page">
+        <!-- Bot header -->
+        <div class="chat-header-bot">
+          <div class="bot-avatar">&#129302;</div>
+          <div>
+            <div style="font-family:var(--font-display);font-size:1rem;font-weight:700">MentorBot</div>
+            <div class="bot-status"><span class="bot-status-dot"></span>Online — ready to help</div>
+          </div>
+          <div style="margin-left:auto">
+            <button class="btn btn-ghost btn-sm" onclick="clearChat()">Clear Chat</button>
+          </div>
+        </div>
+
+        <!-- Suggestion chips -->
+        <div class="suggestions-bar" id="suggestions-bar"></div>
+
+        <!-- Messages -->
+        <div class="messages-area" id="msgs"></div>
+
+        <!-- Input -->
+        <div class="input-row">
+          <textarea class="chat-input-box" id="chat-input" placeholder="Ask about internships, skills, career advice..." rows="1"
+            onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="btn btn-primary" id="send-btn" onclick="sendMessage()" style="height:48px;padding:0 20px">
+            Send &#8593;
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const user = MB.getUser();
+    MB.renderNavbar();
+    MB.renderSidebar('chatbot');
+
+    let history = [];
+    let isTyping = false;
+
+    // ── Load suggestions ──────────────────────────────────────────────────
+    async function loadSuggestions() {
+      const { data, ok } = await MB.api('/chatbot/suggestions');
+      if (!ok) return;
+      const bar = document.getElementById('suggestions-bar');
+      bar.innerHTML = (data.suggestions || []).slice(0, 5).map(s =>
+        `<span class="suggestion-chip" onclick="useSuggestion('${s.replace(/'/g, "\\'")}')">
+          ${s.length > 50 ? s.slice(0,47)+'...' : s}
+        </span>`
+      ).join('');
+    }
+
+    function useSuggestion(text) {
+      document.getElementById('chat-input').value = text;
+      sendMessage();
+      document.getElementById('suggestions-bar').innerHTML = '';
+    }
+
+    // ── Check API status ──────────────────────────────────────────────────
+    async function checkStatus() {
+      const { data } = await MB.api('/chatbot/status');
+      if (!data?.configured) {
+        document.getElementById('setup-notice').style.display = 'block';
+      }
+    }
+
+    // ── Welcome message ───────────────────────────────────────────────────
+    function addWelcome() {
+      const name = user ? user.name.split(' ')[0] : 'there';
+      appendBotMsg(`Hey ${name}! 👋 I'm MentorBot, your AI career assistant.\n\nI can help you with:\n• 🎯 Finding the right internships across India\n• 💡 Skill development roadmaps for your domain\n• 🧠 Understanding your AI mentor match scores\n• 📝 Resume tips and interview prep\n• 🏢 Career advice for the Indian tech industry\n\nWhat's on your mind? Ask me anything!`);
+    }
+
+    // ── Send message ──────────────────────────────────────────────────────
+    async function sendMessage() {
+      if (isTyping) return;
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      autoResize(input);
+      appendUserMsg(text);
+
+      history.push({ role: 'user', content: text });
+      showTyping();
+      isTyping = true;
+      document.getElementById('send-btn').disabled = true;
+
+      // Check if logged in
+      if (!user) {
+        hideTyping();
+        isTyping = false;
+        document.getElementById('send-btn').disabled = false;
+        appendBotMsg('Please log in to use MentorBot! \n\nClick Sign In at the top right to login, then come back here to chat with me.');
+        return;
+      }
+
+      const { data, ok, error } = await MB.api('/chatbot/message', {
+        method: 'POST',
+        body: { message: text, history: history.slice(-8) }
+      });
+
+      hideTyping();
+      isTyping = false;
+      document.getElementById('send-btn').disabled = false;
+
+      if (ok) {
+        const reply = data.reply || 'Sorry, I could not respond.';
+        if (data.fallback) document.getElementById('setup-notice').style.display = 'block';
+        appendBotMsg(reply);
+        history.push({ role: 'assistant', content: reply });
+      } else {
+        // Use client-side fallback if API fails
+        const fallbackMsg = getClientFallback(text);
+        appendBotMsg(fallbackMsg);
+        history.push({ role: 'assistant', content: fallbackMsg });
+      }
+    }
+
+    // ── DOM helpers ───────────────────────────────────────────────────────
+    function appendUserMsg(text) {
+      const msgs = document.getElementById('msgs');
+      const time = new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+      const div = document.createElement('div');
+      div.className = 'msg-wrap user';
+      div.innerHTML = `<div class="msg-bubble">${escapeHtml(text)}</div><div class="msg-time">${time}</div>`;
+      msgs.appendChild(div);
+      scrollToBottom();
+    }
+
+    function appendBotMsg(text) {
+      const msgs = document.getElementById('msgs');
+      const time = new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+      const div = document.createElement('div');
+      div.className = 'msg-wrap bot';
+      // Format markdown-like text
+      const formatted = formatText(text);
+      div.innerHTML = `
+        <div style="display:flex;align-items:flex-end;gap:8px">
+          <div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">&#129302;</div>
+          <div class="msg-bubble">${formatted}</div>
+        </div>
+        <div class="msg-time" style="margin-left:34px">${time}</div>`;
+      msgs.appendChild(div);
+      scrollToBottom();
+    }
+
+    function showTyping() {
+      const msgs = document.getElementById('msgs');
+      const div = document.createElement('div');
+      div.className = 'msg-wrap bot';
+      div.id = 'typing-indicator';
+      div.innerHTML = `
+        <div style="display:flex;align-items:flex-end;gap:8px">
+          <div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">&#129302;</div>
+          <div class="typing-bubble">
+            <div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>
+          </div>
+        </div>`;
+      msgs.appendChild(div);
+      scrollToBottom();
+    }
+
+    function hideTyping() {
+      document.getElementById('typing-indicator')?.remove();
+    }
+
+    function scrollToBottom() {
+      const msgs = document.getElementById('msgs');
+      setTimeout(() => msgs.scrollTop = msgs.scrollHeight, 50);
+    }
+
+    function escapeHtml(text) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(text));
+      return d.innerHTML;
+    }
+
+    function formatText(text) {
+      // Escape HTML first
+      let t = escapeHtml(text);
+      // Bold: **text**
+      t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      // Inline code: `code`
+      t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+      // Bullet points: • or - at start of line
+      t = t.replace(/^[•\-]\s(.+)$/gm, '<span style="display:block;padding-left:12px;margin:2px 0">&#8226; $1</span>');
+      // Numbered lists: 1. text
+      t = t.replace(/^(\d+)\.\s(.+)$/gm, '<span style="display:block;padding-left:12px;margin:2px 0"><strong>$1.</strong> $2</span>');
+      // Newlines
+      t = t.replace(/\n/g, '<br/>');
+      return t;
+    }
+
+    function clearChat() {
+      history = [];
+      document.getElementById('msgs').innerHTML = '';
+      addWelcome();
+      loadSuggestions();
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    }
+
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+    }
+
+    // ── Init ──────────────────────────────────────────────────────────────
+    addWelcome();
+    loadSuggestions();
+    checkStatus();
+  </script>
+</body>
+</html>

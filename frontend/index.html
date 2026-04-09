@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MentorBridge — AI-Powered Mentor & Internship Matching</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid"></div>
+
+    <div class="hero-content">
+      <div class="hero-badge">✦ AI-Powered Matching System</div>
+      <h1 class="hero-title">
+        Find Your <span class="highlight">Perfect Mentor</span><br/>
+        & Dream Internship
+      </h1>
+      <p class="hero-sub">
+        MentorBridge uses intelligent skill-matching algorithms to connect students
+        with the right mentors and internship opportunities — based on what you know
+        and where you want to go.
+      </p>
+      <div class="hero-actions">
+        <a href="/pages/login.html" class="btn btn-primary btn-lg">Get Started Free →</a>
+        <a href="#features" class="btn btn-ghost btn-lg">See How It Works</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-num">500+</div>
+          <div class="hero-stat-label">Mentors</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">2.4k</div>
+          <div class="hero-stat-label">Students</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">95%</div>
+          <div class="hero-stat-label">Match Rate</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num">300+</div>
+          <div class="hero-stat-label">Internships</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating cards decoration -->
+    <div style="position:absolute;right:5%;top:25%;opacity:0.7;display:none" id="hero-decor">
+      <div class="card" style="width:220px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <div class="avatar">P</div>
+          <div>
+            <div style="font-size:13px;font-weight:600">Priya Sharma</div>
+            <div style="font-size:12px;color:var(--text3)">TCS · Full Stack</div>
+          </div>
+          <div style="margin-left:auto;font-family:var(--font-display);color:var(--green);font-weight:700">87%</div>
+        </div>
+        <div class="skills-list">
+          <span class="skill-tag matched">React</span>
+          <span class="skill-tag matched">Node.js</span>
+          <span class="skill-tag">AWS</span>
+        </div>
+      </div>
+      <div class="card" style="width:220px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">ML Research Intern</div>
+        <div style="font-size:12px;color:var(--accent);margin-bottom:8px">DataLabs India</div>
+        <div style="font-size:12px;color:var(--text3)">₹12,000/mo · Remote · 2 months</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Features Section -->
+  <section class="features-section" id="features">
+    <div style="text-align:center;margin-bottom:48px;max-width:1100px;margin-inline:auto">
+      <h2>How MentorBridge Works</h2>
+      <p style="color:var(--text2);font-size:1.1rem;margin-top:8px">Our AI scoring engine analyzes multiple dimensions to find your perfect match</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(79,142,247,0.1)">🧠</div>
+        <h3>AI-Powered Matching</h3>
+        <p>Our scoring algorithm weighs skill overlap, domain alignment, mentor ratings, and availability to find your ideal match with precision.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(62,207,142,0.1)">🎯</div>
+        <h3>Skill-Based Scoring</h3>
+        <p>We use cosine similarity and Jaccard index on your skill sets to compute real compatibility — not just keyword matching.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(155,126,248,0.1)">💼</div>
+        <h3>Curated Internships</h3>
+        <p>Browse and apply to internships matched to your profile. AI ranks opportunities by skill overlap and domain relevance.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(245,166,35,0.1)">💬</div>
+        <h3>Direct Messaging</h3>
+        <p>Chat with your mentors in real-time. Build meaningful mentorship relationships through direct conversations.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(79,142,247,0.1)">📊</div>
+        <h3>Smart Dashboards</h3>
+        <p>Role-specific dashboards for students, mentors, and admins. Track applications, manage mentees, and monitor platform health.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(62,207,142,0.1)">⭐</div>
+        <h3>Ratings & Reviews</h3>
+        <p>Build trust through verified reviews. Mentor ratings influence match scores to surface the most impactful mentors first.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Algorithm Section -->
+  <section style="padding:80px 20px;background:var(--bg)">
+    <div style="max-width:900px;margin:0 auto">
+      <div style="text-align:center;margin-bottom:48px">
+        <h2>The Matching Formula</h2>
+        <p style="color:var(--text2);margin-top:8px">Transparent, explainable AI you can trust</p>
+      </div>
+      <div class="card-elevated" style="font-family:var(--font-mono);text-align:center">
+        <div style="font-size:1.1rem;line-height:2;color:var(--text)">
+          <span style="color:var(--text2)">Score =</span><br/>
+          <span style="color:var(--accent)">0.4</span> × Skill Match &nbsp;+<br/>
+          <span style="color:var(--accent)">0.3</span> × Domain Match &nbsp;+<br/>
+          <span style="color:var(--amber)">0.1</span> × Mentor Rating &nbsp;+<br/>
+          <span style="color:var(--amber)">0.1</span> × Interest Match &nbsp;+<br/>
+          <span style="color:var(--green)">0.1</span> × Availability
+        </div>
+        <div style="margin-top:20px;display:flex;justify-content:center;gap:20px;flex-wrap:wrap">
+          <div style="text-align:center">
+            <div style="font-size:1.4rem;font-weight:800;color:var(--accent);font-family:var(--font-display)">Cosine Sim</div>
+            <div style="font-size:12px;color:var(--text3)">Skill overlap</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:1.4rem;font-weight:800;color:var(--purple);font-family:var(--font-display)">Jaccard Index</div>
+            <div style="font-size:12px;color:var(--text3)">Domain match</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:1.4rem;font-weight:800;color:var(--green);font-family:var(--font-display)">Set Intersection</div>
+            <div style="font-size:12px;color:var(--text3)">Availability</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA Section -->
+  <section style="padding:80px 20px;background:var(--bg2);text-align:center">
+    <h2>Ready to find your path?</h2>
+    <p style="color:var(--text2);margin-top:8px;margin-bottom:32px">Join thousands of students already on MentorBridge</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <a href="/pages/login.html" class="btn btn-primary btn-lg">Start as Student →</a>
+      <a href="/pages/login.html" class="btn btn-outline btn-lg">Join as Mentor</a>
+    </div>
+  </section>
+
+  <footer style="padding:32px 20px;text-align:center;border-top:1px solid var(--border);color:var(--text3);font-size:13px">
+    <div style="margin-bottom:8px">
+      <strong style="font-family:var(--font-display);color:var(--text2)">MentorBridge</strong>
+      &nbsp;·&nbsp; AI-Based Skill-Oriented Mentor & Internship Matching System
+    </div>
+    <div>Built with Node.js · Express · MySQL · Vanilla JS · AI Matching Algorithm</div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    MB.renderNavbar('home');
+    // Show decorative cards on large screens
+    if (window.innerWidth > 1200) {
+      document.getElementById('hero-decor').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

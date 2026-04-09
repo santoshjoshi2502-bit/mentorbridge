@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mentor Profile — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1 class="page-title">◯ Mentor Profile</h1>
+        <p class="page-subtitle">Keep your expertise and availability up to date</p>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="card" style="margin-bottom:24px">
+            <h3 style="margin-bottom:20px">Professional Info</h3>
+            <div id="profile-alert"></div>
+            <div class="form-group">
+              <label class="form-label">Company / Organization</label>
+              <input class="form-control" id="m-company" placeholder="e.g. TCS, Infosys, Startup" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Primary Domain</label>
+              <select class="form-control" id="m-domain">
+                <option value="">Select domain</option>
+                <option>Web Development</option>
+                <option>Machine Learning</option>
+                <option>Mobile Development</option>
+                <option>Backend Development</option>
+                <option>Data Science</option>
+                <option>DevOps</option>
+                <option>Cybersecurity</option>
+                <option>Cloud Computing</option>
+                <option>UI/UX Design</option>
+                <option>Blockchain</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Area of Expertise</label>
+              <input class="form-control" id="m-expertise" placeholder="e.g. Full Stack Development, AI/ML Engineering" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Years of Experience</label>
+              <input class="form-control" type="number" id="m-exp" min="0" max="50" placeholder="e.g. 5" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Bio</label>
+              <textarea class="form-control" id="m-bio" rows="4" placeholder="Tell students about your background, teaching style, and what you can help with..."></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">LinkedIn URL</label>
+              <input class="form-control" id="m-linkedin" placeholder="https://linkedin.com/in/yourprofile" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom:24px">
+            <h3 style="margin-bottom:20px">Skills & Capacity</h3>
+            <div class="form-group">
+              <label class="form-label">Skills <span style="color:var(--accent)">*</span></label>
+              <input class="form-control" id="m-skills" placeholder="React, Node.js, Python, AWS, Docker" />
+              <div class="form-hint">Comma-separated. These are matched against students' skills.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Max Mentees</label>
+              <input class="form-control" type="number" id="m-max-mentees" min="1" max="20" placeholder="e.g. 5" />
+              <div class="form-hint">How many students can you mentor simultaneously?</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Availability (days)</label>
+              <div id="avail-picker" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="save-btn" style="margin-top:8px">Save Profile</button>
+          </div>
+
+          <!-- Skills Preview -->
+          <div class="card">
+            <h3 style="margin-bottom:14px">Skills Preview</h3>
+            <div id="skills-preview" class="skills-list">
+              <span style="color:var(--text3);font-size:13px">Enter skills above...</span>
+            </div>
+            <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+              <div style="font-size:13px;color:var(--text3);margin-bottom:6px">Profile completeness</div>
+              <div class="score-bar" style="height:8px">
+                <div class="score-bar-fill" id="completeness-bar" style="width:0%"></div>
+              </div>
+              <div id="completeness-pct" style="font-size:13px;color:var(--text2);margin-top:6px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireRole('mentor')) {}
+    MB.renderNavbar();
+    MB.renderSidebar('profile');
+
+    const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    let selectedDays = [];
+
+    const picker = document.getElementById('avail-picker');
+    DAYS.forEach(d => {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-ghost btn-sm';
+      btn.textContent = d;
+      btn.style.cssText = 'padding:6px 14px;min-width:52px';
+      btn.addEventListener('click', () => {
+        if (selectedDays.includes(d)) {
+          selectedDays = selectedDays.filter(x => x !== d);
+          btn.classList.remove('btn-primary'); btn.classList.add('btn-ghost');
+        } else {
+          selectedDays.push(d);
+          btn.classList.remove('btn-ghost'); btn.classList.add('btn-primary');
+        }
+      });
+      picker.appendChild(btn);
+    });
+
+    document.getElementById('m-skills').addEventListener('input', updatePreview);
+    function updatePreview() {
+      const skills = document.getElementById('m-skills').value.split(',').map(s => s.trim()).filter(Boolean);
+      document.getElementById('skills-preview').innerHTML = skills.length
+        ? skills.map(s => MB.skillTagHtml(s)).join('')
+        : '<span style="color:var(--text3);font-size:13px">Enter skills above...</span>';
+      updateCompleteness();
+    }
+    function updateCompleteness() {
+      const fields = ['m-company','m-domain','m-expertise','m-exp','m-bio','m-skills'].map(id => document.getElementById(id)?.value);
+      const pct = Math.round((fields.filter(Boolean).length / fields.length) * 100);
+      document.getElementById('completeness-bar').style.width = pct + '%';
+      document.getElementById('completeness-pct').textContent = pct + '% complete';
+    }
+    ['m-company','m-domain','m-expertise','m-exp','m-bio'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', updateCompleteness);
+      document.getElementById(id)?.addEventListener('change', updateCompleteness);
+    });
+
+    async function loadProfile() {
+      const { data, ok } = await MB.api('/mentors/profile');
+      if (!ok) return;
+      document.getElementById('m-company').value = data.company || '';
+      document.getElementById('m-domain').value = data.domain || '';
+      document.getElementById('m-expertise').value = data.expertise || '';
+      document.getElementById('m-exp').value = data.experience_years || '';
+      document.getElementById('m-bio').value = data.bio || '';
+      document.getElementById('m-linkedin').value = data.linkedin_url || '';
+      document.getElementById('m-skills').value = data.skills || '';
+      document.getElementById('m-max-mentees').value = data.max_mentees || 5;
+      try {
+        const avail = typeof data.availability === 'string' ? JSON.parse(data.availability || '[]') : (data.availability || []);
+        selectedDays = avail;
+        picker.querySelectorAll('button').forEach(btn => {
+          if (avail.includes(btn.textContent)) {
+            btn.classList.remove('btn-ghost'); btn.classList.add('btn-primary');
+          }
+        });
+      } catch {}
+      updatePreview();
+      updateCompleteness();
+    }
+    loadProfile();
+
+    document.getElementById('save-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('save-btn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      const { ok, error } = await MB.api('/mentors/profile', {
+        method: 'PUT',
+        body: {
+          company: document.getElementById('m-company').value,
+          domain: document.getElementById('m-domain').value,
+          expertise: document.getElementById('m-expertise').value,
+          experience_years: document.getElementById('m-exp').value,
+          bio: document.getElementById('m-bio').value,
+          linkedin_url: document.getElementById('m-linkedin').value,
+          skills: document.getElementById('m-skills').value,
+          max_mentees: document.getElementById('m-max-mentees').value,
+          availability: selectedDays
+        }
+      });
+      btn.disabled = false; btn.textContent = 'Save Profile';
+      if (ok) MB.toast('Profile updated!', 'success');
+      else MB.toast(error || 'Failed to save', 'error');
+    });
+  </script>
+</body>
+</html>

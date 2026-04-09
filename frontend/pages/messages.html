@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Messages — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.6.1/dist/socket.io.min.js"></script>
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1 class="page-title">◻ Messages</h1>
+        <p class="page-subtitle">Real-time chat with your mentors and students</p>
+      </div>
+
+      <div id="socket-status" style="display:none;margin-bottom:12px"></div>
+
+      <div class="chat-container">
+        <!-- Contacts sidebar -->
+        <div class="chat-sidebar">
+          <div class="chat-sidebar-header">
+            Conversations
+            <span id="online-badge" style="float:right;font-size:10px;color:var(--green)"></span>
+          </div>
+          <div class="chat-contacts" id="contacts-list">
+            <div class="loading" style="padding:20px 10px"><div class="spinner"></div></div>
+          </div>
+        </div>
+
+        <!-- Main chat -->
+        <div class="chat-main" id="chat-main">
+          <div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text3);flex-direction:column;gap:12px">
+            <div style="font-size:48px">💬</div>
+            <p>Select a conversation to start chatting</p>
+            <button class="btn btn-outline btn-sm" id="new-chat-btn">Start New Chat</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireAuth()) {}
+    const user = MB.getUser();
+    MB.renderNavbar();
+    MB.renderSidebar('messages');
+
+    let currentChatUser = null;
+    let socket = null;
+    let typingTimer = null;
+
+    // ── Socket.io Connection ───────────────────────────────────────────────
+    function connectSocket() {
+      const token = MB.getToken();
+      if (!token) return;
+
+      socket = io(window.location.origin, {
+        auth: { token },
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionAttempts: 5
+      });
+
+      socket.on('connect', () => {
+        console.log('✅ Socket.io connected');
+        document.getElementById('online-badge').textContent = '● Online';
+        const statusEl = document.getElementById('socket-status');
+        statusEl.style.display = 'none';
+      });
+
+      socket.on('disconnect', () => {
+        console.log('❌ Socket.io disconnected');
+        document.getElementById('online-badge').textContent = '';
+        const statusEl = document.getElementById('socket-status');
+        statusEl.innerHTML = '<div class="alert alert-info" style="padding:8px 12px;font-size:12px">⚠ Reconnecting to real-time chat...</div>';
+        statusEl.style.display = 'block';
+      });
+
+      socket.on('connect_error', (err) => {
+        console.log('Socket error:', err.message);
+      });
+
+      // Receive new message in real-time
+      socket.on('new_message', (msg) => {
+        // If we're chatting with this person, add to messages
+        if (currentChatUser && (msg.sender_id === currentChatUser.id || msg.receiver_id === currentChatUser.id)) {
+          appendMessage(msg, false);
+          // Mark as read since we're viewing the chat
+          socket.emit('mark_read', { sender_id: msg.sender_id });
+        }
+        // Update contact list preview
+        loadContacts();
+        // Show notification if not currently viewing that chat
+        if (!currentChatUser || currentChatUser.id !== msg.sender_id) {
+          MB.toast(`New message from ${msg.sender_name}`, 'info');
+        }
+      });
+
+      // Message sent confirmation
+      socket.on('message_sent', (msg) => {
+        // Message already appended optimistically, nothing to do
+      });
+
+      // Typing indicator
+      socket.on('user_typing', ({ sender_id, sender_name, isTyping }) => {
+        if (currentChatUser && currentChatUser.id === sender_id) {
+          const indicator = document.getElementById('typing-indicator');
+          if (indicator) {
+            indicator.style.display = isTyping ? 'block' : 'none';
+          }
+        }
+      });
+
+      // Messages read acknowledgment
+      socket.on('messages_read', ({ reader_id }) => {
+        // Could update read receipts UI here
+      });
+    }
+
+    connectSocket();
+
+    // ── Load Contacts ─────────────────────────────────────────────────────
+    async function loadContacts() {
+      const { data, ok } = await MB.api('/messages');
+      const list = document.getElementById('contacts-list');
+
+      if (!ok || !data.length) {
+        list.innerHTML = `<div style="padding:16px;text-align:center;color:var(--text3);font-size:12px">
+          No conversations yet.<br/>Apply for mentorship to start chatting!
+        </div>`;
+        return;
+      }
+
+      list.innerHTML = data.map(c => `
+        <div class="chat-contact ${currentChatUser && currentChatUser.id === c.id ? 'active' : ''}"
+          onclick="openChat(${c.id}, '${c.name.replace(/'/g,"\\'")}', '${c.role}')">
+          ${MB.avatarHtml(c.name)}
+          <div class="chat-contact-info">
+            <div class="chat-contact-name">${c.name}</div>
+            <div class="chat-contact-preview">${c.last_message || 'Start chatting...'}</div>
+          </div>
+          ${c.unread_count > 0 ? `<div class="unread-dot"></div>` : ''}
+        </div>`).join('');
+    }
+
+    // ── Open Chat ─────────────────────────────────────────────────────────
+    async function openChat(userId, userName, userRole) {
+      currentChatUser = { id: userId, name: userName, role: userRole };
+
+      // Update active state in contacts
+      document.querySelectorAll('.chat-contact').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.chat-contact').forEach(el => {
+        if (el.onclick && el.getAttribute('onclick').includes(userId)) el.classList.add('active');
+      });
+
+      // Render chat panel
+      document.getElementById('chat-main').innerHTML = `
+        <div class="chat-header">
+          ${MB.avatarHtml(userName)}
+          <div>
+            <div style="font-weight:600;font-size:14px">${userName}</div>
+            <div style="font-size:11px;color:var(--text3)">${userRole}</div>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:6px">
+            <div id="typing-indicator" style="display:none;font-size:11px;color:var(--text3);padding:4px 8px">
+              <em>${userName} is typing...</em>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="showRating(${userId},'${userName.replace(/'/g,"\\'")}')">⭐ Rate</button>
+          </div>
+        </div>
+        <div class="chat-messages" id="messages-area"></div>
+        <div class="chat-input-area">
+          <input class="chat-input" id="msg-input"
+            placeholder="Type a message..."
+            oninput="handleTyping()"
+            onkeypress="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendMessage()}" />
+          <button class="btn btn-primary" onclick="sendMessage()">Send</button>
+        </div>`;
+
+      // Load message history
+      await fetchMessages(userId);
+
+      // Mark existing messages as read via socket
+      if (socket && socket.connected) {
+        socket.emit('mark_read', { sender_id: userId });
+      }
+
+      // Remove unread dot
+      document.querySelectorAll('.chat-contact').forEach(el => {
+        if (el.getAttribute('onclick') && el.getAttribute('onclick').includes(userId)) {
+          const dot = el.querySelector('.unread-dot');
+          if (dot) dot.remove();
+        }
+      });
+    }
+
+    async function fetchMessages(userId) {
+      const { data, ok } = await MB.api(`/messages/${userId}`);
+      const area = document.getElementById('messages-area');
+      if (!area) return;
+
+      if (!ok || !data.length) {
+        area.innerHTML = `<div style="text-align:center;color:var(--text3);margin:30px 0;font-size:13px">
+          No messages yet. Say hello! 👋
+        </div>`;
+        return;
+      }
+
+      area.innerHTML = '';
+      data.forEach(m => appendMessage(m, false));
+      area.scrollTop = area.scrollHeight;
+    }
+
+    function appendMessage(msg, scroll = true) {
+      const area = document.getElementById('messages-area');
+      if (!area) return;
+
+      const isSent = msg.sender_id === user.id;
+      const time = new Date(msg.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+      const div = document.createElement('div');
+      div.className = `message ${isSent ? 'sent' : 'received'}`;
+      div.innerHTML = `
+        <div class="message-bubble">${escapeHtml(msg.content)}</div>
+        <div class="message-time">${time}</div>`;
+      area.appendChild(div);
+
+      if (scroll) area.scrollTop = area.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(text));
+      return d.innerHTML;
+    }
+
+    // ── Send Message ──────────────────────────────────────────────────────
+    async function sendMessage() {
+      if (!currentChatUser) return;
+      const input = document.getElementById('msg-input');
+      const content = input.value.trim();
+      if (!content) return;
+
+      input.value = '';
+
+      // Optimistic UI - show message immediately
+      appendMessage({
+        sender_id: user.id,
+        content,
+        created_at: new Date().toISOString()
+      }, true);
+
+      // Try Socket.io first (real-time), fallback to REST
+      if (socket && socket.connected) {
+        socket.emit('send_message', { receiver_id: currentChatUser.id, content });
+      } else {
+        const { ok, error } = await MB.api(`/messages/${currentChatUser.id}`, {
+          method: 'POST', body: { content }
+        });
+        if (!ok) MB.toast(error || 'Failed to send', 'error');
+      }
+    }
+
+    // ── Typing indicator ──────────────────────────────────────────────────
+    function handleTyping() {
+      if (!currentChatUser || !socket) return;
+      socket.emit('typing', { receiver_id: currentChatUser.id, isTyping: true });
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        socket.emit('typing', { receiver_id: currentChatUser.id, isTyping: false });
+      }, 1500);
+    }
+
+    // ── Rating ────────────────────────────────────────────────────────────
+    function showRating(toUserId, name) {
+      let selectedRating = 0;
+      MB.showModal(`Rate ${name}`,
+        `<div class="form-group">
+          <label class="form-label">Rating</label>
+          <div class="star-rating" id="star-rating">
+            ${[1,2,3,4,5].map(n => `<span class="star" data-val="${n}">★</span>`).join('')}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Review (optional)</label>
+          <textarea class="form-control" id="review-text" rows="3" placeholder="Share your experience..."></textarea>
+        </div>`,
+        async () => {
+          if (!selectedRating) { MB.toast('Please select a rating', 'error'); return; }
+          const { ok, error } = await MB.api('/messages/feedback', {
+            method: 'POST',
+            body: { to_user: toUserId, rating: selectedRating, review: document.getElementById('review-text')?.value }
+          });
+          if (ok) MB.toast('Feedback submitted! ⭐', 'success');
+          else MB.toast(error || 'Failed', 'error');
+        }
+      );
+      setTimeout(() => {
+        const stars = document.querySelectorAll('#star-rating .star');
+        stars.forEach(s => {
+          s.addEventListener('mouseover', () => { const v = +s.dataset.val; stars.forEach((st, i) => st.classList.toggle('filled', i < v)); });
+          s.addEventListener('click', () => { selectedRating = +s.dataset.val; stars.forEach((st, i) => st.classList.toggle('filled', i < selectedRating)); });
+        });
+        document.getElementById('star-rating')?.addEventListener('mouseleave', () => {
+          stars.forEach((st, i) => st.classList.toggle('filled', i < selectedRating));
+        });
+      }, 100);
+    }
+
+    // ── New Chat ──────────────────────────────────────────────────────────
+    document.getElementById('new-chat-btn')?.addEventListener('click', async () => {
+      const { data: mentors } = await MB.api('/mentors');
+      const options = (mentors || []).map(m =>
+        `<option value="${m.id}">${m.name} — ${m.expertise || 'Mentor'} @ ${m.company || ''}</option>`
+      ).join('');
+      MB.showModal('Start New Chat',
+        `<div class="form-group">
+          <label class="form-label">Select a user</label>
+          <select class="form-control" id="new-chat-user"><option value="">Choose...</option>${options}</select>
+        </div>`,
+        () => {
+          const sel = document.getElementById('new-chat-user');
+          const userId = +sel.value;
+          const name = sel.options[sel.selectedIndex]?.text?.split(' — ')[0];
+          if (userId) openChat(userId, name, 'mentor');
+        }
+      );
+    });
+
+    // URL param for direct chat
+    const params = new URLSearchParams(location.search);
+    const directUserId = params.get('user');
+
+    loadContacts();
+    if (directUserId) {
+      MB.api(`/mentors/${directUserId}`).then(({ data }) => {
+        if (data) openChat(+directUserId, data.name, 'mentor');
+      });
+    }
+  </script>
+</body>
+</html>

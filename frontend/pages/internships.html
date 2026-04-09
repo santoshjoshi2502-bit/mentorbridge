@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Internships — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;animation:pulse 2s ease infinite}
+    @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(62,207,142,.4)}50%{box-shadow:0 0 0 6px rgba(62,207,142,0)}}
+    .apply-ext{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 16px;
+      border-radius:var(--radius-sm);background:var(--green);color:#000;font-weight:600;
+      font-size:13px;border:none;cursor:pointer;text-decoration:none;transition:.15s;white-space:nowrap}
+    .apply-ext:hover{background:#34be80;color:#000}
+    .src-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:100px;
+      font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+    .src-live{background:rgba(62,207,142,.1);color:var(--green);border:1px solid rgba(62,207,142,.25)}
+    .src-local{background:rgba(79,142,247,.1);color:var(--accent2);border:1px solid rgba(79,142,247,.2)}
+    .search-bar{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:20px 24px;margin-bottom:24px}
+    .search-grid{display:grid;grid-template-columns:1fr 160px 160px auto;gap:10px;align-items:end}
+    @media(max-width:900px){.search-grid{grid-template-columns:1fr 1fr}}
+    @media(max-width:600px){.search-grid{grid-template-columns:1fr}}
+    .quick-tags{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .qtag{padding:4px 12px;border-radius:100px;font-size:12px;background:var(--bg2);
+      border:1px solid var(--border);color:var(--text2);cursor:pointer;transition:.15s}
+    .qtag:hover{border-color:var(--accent);color:var(--accent)}
+    .page-btn{padding:6px 14px;border-radius:var(--radius-sm);background:var(--surface);
+      border:1px solid var(--border);color:var(--text2);font-size:13px;cursor:pointer;transition:.15s}
+    .page-btn:hover{border-color:var(--accent);color:var(--accent)}
+    .page-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .page-btn:disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+    .setup-box{background:rgba(245,166,35,.05);border:1px solid rgba(245,166,35,.25);
+      border-radius:var(--radius);padding:16px 20px;margin-bottom:20px;display:none}
+    .skeleton{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+      height:220px;animation:sk 1.3s ease infinite}
+    @keyframes sk{0%,100%{opacity:.4}50%{opacity:.8}}
+    /* Card fix - button always inside */
+    .icard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+      padding:18px;transition:.2s;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}
+    .icard:hover{border-color:var(--border2);transform:translateY(-1px)}
+    .icard-body{flex:1}
+    .icard-footer{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:12px;margin-top:auto;border-top:1px solid var(--border)}
+    .icard-footer .btn,.icard-footer .apply-ext{margin-left:auto}
+  </style>
+</head>
+<body>
+<nav class="navbar" id="navbar"></nav>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main-content">
+
+    <div class="page-header">
+      <h1 class="page-title">&#9672; Internships</h1>
+      <p class="page-subtitle"><span class="live-dot"></span>Live listings from across India via Adzuna &middot; AI-ranked for your profile</p>
+    </div>
+
+    <!-- Setup notice -->
+    <div class="setup-box" id="setup-box">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
+        <div style="font-size:22px">&#128273;</div>
+        <div style="flex:1">
+          <strong style="color:var(--amber)">Adzuna API not configured</strong>
+          <p style="font-size:13px;margin:4px 0 10px">Showing local listings. Add free Adzuna keys to get real India internships.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="https://developer.adzuna.com/" target="_blank" class="btn btn-sm" style="background:var(--amber);color:#000;font-weight:600">Get Free API Keys</a>
+            <button class="btn btn-ghost btn-sm" onclick="showSetupGuide()">Setup Guide</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="live">&#127760; Live India Jobs</button>
+      <button class="tab-btn" data-tab="matched" id="matched-tab">&#10022; AI Matched <span id="matched-badge" class="badge badge-blue" style="display:none;margin-left:4px"></span></button>
+      <button class="tab-btn" data-tab="local">&#9723; Local Listings</button>
+    </div>
+
+    <!-- LIVE TAB -->
+    <div class="tab-panel active" id="tab-live">
+      <div class="search-bar">
+        <div style="margin-bottom:14px">
+          <h3 style="font-size:1rem;margin-bottom:2px">Search Real Internships Across India</h3>
+          <p style="font-size:12px;margin:0;color:var(--text3)">Powered by Adzuna — aggregates listings from Naukri, LinkedIn, Internshala &amp; more</p>
+        </div>
+        <div class="search-grid">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Keywords</label>
+            <input class="form-control" id="s-q" placeholder="React, Python, ML, Java..." value="software intern"/>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">City</label>
+            <select class="form-control" id="s-loc">
+              <option value="">All India</option>
+              <option>Bangalore</option><option>Mumbai</option><option>Delhi</option>
+              <option>Hyderabad</option><option>Pune</option><option>Chennai</option>
+              <option>Kolkata</option><option>Indore</option><option>Ahmedabad</option>
+              <option value="remote">Remote</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Domain</label>
+            <select class="form-control" id="s-domain">
+              <option value="">Any Domain</option>
+              <option>Web Development</option><option>Machine Learning</option>
+              <option>Mobile Development</option><option>Backend Development</option>
+              <option>Data Science</option><option>DevOps</option><option>UI/UX Design</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label" style="opacity:0">Go</label>
+            <button class="btn btn-primary btn-block" onclick="searchLive(1)">&#128269; Search</button>
+          </div>
+        </div>
+        <div class="quick-tags">
+          <span style="font-size:12px;color:var(--text3)">Quick:</span>
+          <span class="qtag" onclick="setQ('React developer intern')">React</span>
+          <span class="qtag" onclick="setQ('Python machine learning intern')">Python ML</span>
+          <span class="qtag" onclick="setQ('Flutter mobile developer intern')">Flutter</span>
+          <span class="qtag" onclick="setQ('Node.js backend developer intern')">Node.js</span>
+          <span class="qtag" onclick="setQ('data science analyst intern')">Data Science</span>
+          <span class="qtag" onclick="setQ('Java spring boot backend intern')">Java</span>
+          <span class="qtag" onclick="setQ('AWS cloud devops intern')">Cloud/DevOps</span>
+          <span class="qtag" onclick="setQ('UI UX designer intern')">UI/UX</span>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+        <div id="live-info" style="font-size:13px;color:var(--text2)"></div>
+        <label style="font-size:13px;color:var(--text2);display:flex;align-items:center;gap:5px;cursor:pointer">
+          <input type="checkbox" id="remote-only" onchange="searchLive(1)"/> Remote only
+        </label>
+      </div>
+
+      <div id="live-grid" class="grid-auto"></div>
+      <div id="pagination" style="display:flex;gap:6px;justify-content:center;margin-top:24px;flex-wrap:wrap"></div>
+    </div>
+
+    <!-- AI MATCHED TAB -->
+    <div class="tab-panel" id="tab-matched">
+      <div class="alert alert-info" style="margin-bottom:20px">
+        &#10022; Live internships ranked by AI compatibility with your skills &amp; domain.
+        <a href="/pages/student-profile.html" style="color:var(--accent2);margin-left:6px">Update profile &#8594;</a>
+      </div>
+      <div id="matched-grid" class="grid-auto">
+        <div class="loading"><div class="spinner"></div><span>Running AI match...</span></div>
+      </div>
+    </div>
+
+    <!-- LOCAL LISTINGS TAB -->
+    <div class="tab-panel" id="tab-local">
+      <div class="alert alert-info" style="margin-bottom:20px">Internships posted by admins in the MentorBridge database.</div>
+      <div style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;align-items:center">
+        <input class="form-control" id="local-search" placeholder="Search title or company..." style="max-width:260px"/>
+        <select class="form-control" id="local-domain" style="max-width:200px">
+          <option value="">All Domains</option>
+          <option>Web Development</option><option>Machine Learning</option>
+          <option>Mobile Development</option><option>Backend Development</option><option>Data Science</option>
+        </select>
+        <span id="local-count" style="color:var(--text3);font-size:13px;margin-left:auto"></span>
+      </div>
+      <div id="local-grid" class="grid-auto">
+        <div class="loading"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+const user = MB.getUser();
+MB.renderNavbar('internships');
+if (user) MB.renderSidebar('internships');
+
+let allLocal = [], activeTab = 'live';
+const PER_PAGE = 20;
+
+// ── Tabs ──────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+    document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
+    btn.classList.add('active');
+    activeTab = btn.dataset.tab;
+    document.getElementById('tab-' + activeTab).classList.add('active');
+    if (activeTab === 'matched') loadMatched();
+    if (activeTab === 'local') loadLocal();
+  });
+});
+
+// ── Build internship card (fixed layout) ─────────────────────────────────
+function buildCard(job, opts) {
+  opts = opts || {};
+  var skills = (job.required_skills || '').split(',').filter(Boolean);
+  var isLive = opts.isLive || false;
+  var showScore = opts.showScore || false;
+  var matchScore = job.match_score || 0;
+  var matched = job.matched_skills || [];
+  var sc = matchScore >= 70 ? 'var(--green)' : matchScore >= 40 ? 'var(--accent)' : 'var(--amber)';
+
+  // Apply button logic
+  var applyBtn = '';
+  if (job.apply_url) {
+    applyBtn = '<a href="' + job.apply_url + '" target="_blank" rel="noopener" class="apply-ext">Apply on Site &#8599;</a>';
+  } else if (user && user.role === 'student') {
+    var safeTitle = (job.title || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    applyBtn = '<button class="btn btn-primary btn-sm" onclick="applyLocal(\'' + job.id + '\',\'' + safeTitle + '\')">Apply Now</button>';
+  } else {
+    applyBtn = '<a href="/pages/login.html" class="btn btn-primary btn-sm" style="text-decoration:none">Apply Now</a>';
+  }
+
+  var scoreHtml = '';
+  if (showScore && matchScore > 0) {
+    scoreHtml = '<div style="background:var(--accent-glow);border:1px solid rgba(79,142,247,.3);border-radius:var(--radius-sm);padding:4px 10px;text-align:center;margin-bottom:8px">' +
+      '<div style="font-family:var(--font-display);font-size:1.1rem;font-weight:800;color:' + sc + '">' + matchScore + '%</div>' +
+      '<div style="font-size:9px;color:var(--text3)">match</div></div>';
+  }
+
+  var skillsHtml = '';
+  if (skills.length) {
+    skillsHtml = '<div class="skills-list" style="margin-bottom:10px">' +
+      skills.map(function(s){ return MB.skillTagHtml(s.trim(), matched.map(function(m){return m.toLowerCase();}).includes(s.toLowerCase().trim())); }).join('') +
+      '</div>';
+  }
+
+  var stipendDisplay = (job.stipend && job.stipend !== 'See listing') ? job.stipend : '';
+
+  return '<div class="icard">' +
+    '<div class="icard-body">' +
+      scoreHtml +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">' +
+        '<div style="flex:1;min-width:0">' +
+          '<div class="internship-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (job.title || 'Internship') + '</div>' +
+          '<div class="internship-company">' + (job.company || '') + '</div>' +
+        '</div>' +
+        (isLive ? '<span class="src-badge src-live" style="flex-shrink:0">&#9679; Live</span>' : '<span class="src-badge src-local" style="flex-shrink:0">&#9673; Local</span>') +
+      '</div>' +
+      '<div class="internship-meta">' +
+        '<span class="internship-meta-item">&#128205; ' + (job.is_remote ? 'Remote' : (job.location || 'India')) + '</span>' +
+        (job.is_remote ? '<span class="internship-meta-item" style="color:var(--green)">&#127760; Remote</span>' : '') +
+        (stipendDisplay ? '<span class="internship-meta-item">&#128176; ' + stipendDisplay + '</span>' : '') +
+        (job.duration && job.duration !== 'See listing' ? '<span class="internship-meta-item">&#8987; ' + job.duration + '</span>' : '') +
+        (job.deadline ? '<span class="internship-meta-item">&#128197; ' + new Date(job.deadline).toLocaleDateString('en-IN') + '</span>' : '') +
+        (job.posted_date ? '<span class="internship-meta-item">&#128197; ' + job.posted_date + '</span>' : '') +
+      '</div>' +
+      (job.description ? '<p style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">' + job.description + '</p>' : '') +
+      skillsHtml +
+    '</div>' +
+    '<div class="icard-footer">' +
+      MB.badgeHtml(job.domain || 'Software', 'blue') +
+      (job.is_remote ? MB.badgeHtml('Remote', 'green') : '') +
+      applyBtn +
+    '</div>' +
+  '</div>';
+}
+
+// ── Live Search ───────────────────────────────────────────────────────────
+async function searchLive(page) {
+  page = page || 1;
+  var grid = document.getElementById('live-grid');
+  var q = (document.getElementById('s-q').value || 'software intern').trim();
+  var loc = document.getElementById('s-loc').value || '';
+  var domain = document.getElementById('s-domain').value || '';
+  var remoteOnly = document.getElementById('remote-only').checked;
+
+  grid.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  document.getElementById('live-info').textContent = 'Fetching live listings...';
+  document.getElementById('pagination').innerHTML = '';
+
+  var params = new URLSearchParams({ q: q, location: loc, page: page, results_per_page: PER_PAGE, domain: domain, remote: remoteOnly });
+  var resp = await MB.api('/adzuna/internships?' + params.toString());
+
+  if (!resp.ok || (resp.data && resp.data.fallback)) {
+    document.getElementById('setup-box').style.display = 'block';
+    loadLocal('live-grid');
+    document.getElementById('live-info').textContent = 'Showing local listings (Adzuna API keys not configured)';
+    return;
+  }
+
+  var data = resp.data;
+  document.getElementById('live-info').innerHTML = '<span class="live-dot"></span><strong>' + (data.total || 0).toLocaleString() + '</strong> internships found';
+
+  if (!data.jobs || !data.jobs.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">&#128269;</div><h3>No results found</h3><p>Try different keywords or a broader location</p></div>';
+    return;
+  }
+
+  grid.innerHTML = data.jobs.map(function(j){ return buildCard(j, { isLive: true }); }).join('');
+  renderPagination(data.total, page);
+}
+
+function renderPagination(total, page) {
+  var totalPages = Math.ceil(total / PER_PAGE);
+  if (totalPages <= 1) return;
+  var pg = document.getElementById('pagination');
+  var html = '<button class="page-btn" ' + (page<=1?'disabled':'') + ' onclick="searchLive(' + (page-1) + ')">&#8592; Prev</button>';
+  var start = Math.max(1, page-2), end = Math.min(totalPages, start+4);
+  for (var i = start; i <= end; i++) html += '<button class="page-btn' + (i===page?' active':'') + '" onclick="searchLive(' + i + ')">' + i + '</button>';
+  if (end < totalPages) html += '<span style="padding:0 4px;color:var(--text3)">...</span><button class="page-btn" onclick="searchLive(' + totalPages + ')">' + totalPages + '</button>';
+  html += '<button class="page-btn" ' + (page>=totalPages?'disabled':'') + ' onclick="searchLive(' + (page+1) + ')">Next &#8594;</button>';
+  pg.innerHTML = html;
+  setTimeout(function(){ document.getElementById('live-grid').scrollIntoView({ behavior:'smooth', block:'start' }); }, 100);
+}
+
+function setQ(q) { document.getElementById('s-q').value = q; searchLive(1); }
+document.getElementById('s-q').addEventListener('keypress', function(e){ if(e.key==='Enter') searchLive(1); });
+
+// ── AI Matched ────────────────────────────────────────────────────────────
+async function loadMatched() {
+  var grid = document.getElementById('matched-grid');
+  if (!user || user.role !== 'student') {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">&#128274;</div><h3>Login as Student</h3><a href="/pages/login.html" class="btn btn-primary" style="margin-top:12px">Sign In</a></div>';
+    return;
+  }
+  grid.innerHTML = '<div class="loading"><div class="spinner"></div><span>Running AI match...</span></div>';
+
+  // Try Adzuna matched first, fallback to local matched
+  var resp = await MB.api('/adzuna/internships/match');
+  var isLive = true;
+  if (!resp.ok || (resp.data && resp.data.fallback)) {
+    resp = await MB.api('/internships/match');
+    isLive = false;
+  }
+
+  if (!resp.ok) {
+    grid.innerHTML = '<div class="alert alert-error">Complete your profile with skills to get matches.<br/><a href="/pages/student-profile.html" class="btn btn-primary btn-sm" style="margin-top:10px">Update Profile &#8594;</a></div>';
+    return;
+  }
+
+  var jobs = (resp.data && resp.data.matches) ? resp.data.matches : (Array.isArray(resp.data) ? resp.data : []);
+  var badge = document.getElementById('matched-badge');
+  var highCount = jobs.filter(function(j){ return j.match_score >= 50; }).length;
+  if (highCount > 0) { badge.textContent = highCount; badge.style.display = 'inline-flex'; }
+
+  if (!jobs.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">&#128269;</div><h3>No matches yet</h3><p>Add more skills to your profile to get matches</p><a href="/pages/student-profile.html" class="btn btn-outline btn-sm" style="margin-top:12px">Update Profile</a></div>';
+    return;
+  }
+  grid.innerHTML = jobs.map(function(j){ return buildCard(j, { isLive: isLive, showScore: true }); }).join('');
+}
+
+// ── Local Listings ────────────────────────────────────────────────────────
+async function loadLocal(targetId) {
+  targetId = targetId || 'local-grid';
+  var resp = await MB.api('/internships');
+  if (!resp.ok || !resp.data || !resp.data.length) {
+    document.getElementById(targetId).innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">&#128237;</div><h3>No local listings</h3></div>';
+    return;
+  }
+  allLocal = resp.data;
+  renderLocal(resp.data, targetId);
+}
+
+function renderLocal(list, targetId) {
+  targetId = targetId || 'local-grid';
+  var cnt = document.getElementById('local-count');
+  if (cnt) cnt.textContent = list.length + ' found';
+  if (!list.length) {
+    document.getElementById(targetId).innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">&#128237;</div><h3>No internships found</h3></div>';
+    return;
+  }
+  document.getElementById(targetId).innerHTML = list.map(function(i){ return buildCard(i, { isLive: false }); }).join('');
+}
+
+function filterLocal() {
+  var search = (document.getElementById('local-search') || {}).value || '';
+  var domain = (document.getElementById('local-domain') || {}).value || '';
+  var filtered = allLocal.filter(function(i) {
+    return (i.title + i.company).toLowerCase().includes(search.toLowerCase()) &&
+           (!domain || (i.domain || '').toLowerCase().includes(domain.toLowerCase()));
+  });
+  renderLocal(filtered);
+}
+['local-search','local-domain'].forEach(function(id) {
+  var el = document.getElementById(id);
+  if (el) { el.addEventListener('input', filterLocal); el.addEventListener('change', filterLocal); }
+});
+
+// ── Apply local internship ────────────────────────────────────────────────
+async function applyLocal(id, title) {
+  MB.showModal('Apply: ' + title,
+    '<div class="form-group"><label class="form-label">Cover Message (optional)</label>' +
+    '<textarea class="form-control" id="app-msg" rows="4" placeholder="Why are you a great fit for this role?"></textarea></div>',
+    async function() {
+      var msg = (document.getElementById('app-msg') || {}).value || '';
+      var r = await MB.api('/internships/' + id + '/apply', { method: 'POST', body: { message: msg } });
+      if (r.ok) MB.toast('Application submitted! &#127881;', 'success');
+      else MB.toast(r.error || 'Failed to apply', 'error');
+    }
+  );
+}
+
+function showSetupGuide() {
+  MB.showModal('Adzuna API Setup',
+    '<div style="font-size:13px;line-height:1.9"><p style="margin-bottom:10px"><strong>To get real India internship listings:</strong></p>' +
+    '<ol style="padding-left:18px;color:var(--text2);display:flex;flex-direction:column;gap:5px">' +
+    '<li>Go to <a href="https://developer.adzuna.com/" target="_blank" style="color:var(--accent)">developer.adzuna.com</a></li>' +
+    '<li>Register and create a free account</li>' +
+    '<li>Click "Create New Application"</li>' +
+    '<li>Copy your App ID and App Key</li>' +
+    '<li>Open <code style="background:var(--bg2);padding:2px 6px;border-radius:4px">backend/.env</code></li>' +
+    '<li>Set ADZUNA_APP_ID and ADZUNA_APP_KEY</li>' +
+    '<li>Restart the server: <code style="background:var(--bg2);padding:2px 6px;border-radius:4px">npm run dev</code></li>' +
+    '</ol></div>'
+  );
+}
+
+// Init
+document.getElementById('matched-tab').style.display = (user && user.role === 'student') ? '' : 'none';
+searchLive(1);
+</script>
+</body>
+</html>

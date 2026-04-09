@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Dashboard — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+
+      <div class="page-header">
+        <h1 class="page-title" id="welcome-title">Dashboard</h1>
+        <p class="page-subtitle">Track your mentorship journey and applications</p>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="spinner"></div></div>
+      </div>
+
+      <!-- Profile completion prompt -->
+      <div id="profile-prompt" style="display:none">
+        <div class="card" style="border-color:var(--accent);background:var(--accent-glow);margin-bottom:28px">
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            <div style="font-size:32px">🚀</div>
+            <div style="flex:1">
+              <h3 style="margin-bottom:4px">Complete your profile to get AI-matched!</h3>
+              <p style="margin:0;font-size:14px">Add your skills, domain, and availability to unlock mentor matching.</p>
+            </div>
+            <a href="/pages/student-profile.html" class="btn btn-primary">Complete Profile →</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Applications -->
+      <div class="card" style="margin-bottom:24px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <h3>Recent Applications</h3>
+          <a href="/pages/matching.html" class="btn btn-outline btn-sm">Find Mentor →</a>
+        </div>
+        <div id="applications-list"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="grid-3">
+        <a href="/pages/matching.html" class="card" style="text-decoration:none;text-align:center;padding:24px;cursor:pointer">
+          <div style="font-size:36px;margin-bottom:12px">🧠</div>
+          <h4>AI Mentor Match</h4>
+          <p style="font-size:13px;margin:0">Find mentors tailored to your skills</p>
+        </a>
+        <a href="/pages/internships.html" class="card" style="text-decoration:none;text-align:center;padding:24px;cursor:pointer">
+          <div style="font-size:36px;margin-bottom:12px">💼</div>
+          <h4>Browse Internships</h4>
+          <p style="font-size:13px;margin:0">Discover AI-matched opportunities</p>
+        </a>
+        <a href="/pages/messages.html" class="card" style="text-decoration:none;text-align:center;padding:24px;cursor:pointer">
+          <div style="font-size:36px;margin-bottom:12px">💬</div>
+          <h4>Messages</h4>
+          <p style="font-size:13px;margin:0">Chat with your mentors</p>
+        </a>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireRole('student')) { /* redirect handled */ }
+    const user = MB.getUser();
+    MB.renderNavbar('dashboard');
+    MB.renderSidebar('dashboard');
+    document.getElementById('welcome-title').textContent = `Welcome back, ${user.name.split(' ')[0]} 👋`;
+
+    async function loadStats() {
+      const { data, ok } = await MB.api('/students/dashboard-stats');
+      const grid = document.getElementById('stats-grid');
+      if (!ok) { grid.innerHTML = '<p style="color:var(--text3)">Could not load stats</p>'; return; }
+      grid.innerHTML = `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(79,142,247,0.1)">📋</div>
+          <div class="stat-value">${data.total_applications}</div>
+          <div class="stat-label">Total Applications</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(62,207,142,0.1)">✅</div>
+          <div class="stat-value" style="color:var(--green)">${data.accepted}</div>
+          <div class="stat-label">Accepted</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(245,166,35,0.1)">⏳</div>
+          <div class="stat-value" style="color:var(--amber)">${data.pending}</div>
+          <div class="stat-label">Pending</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(155,126,248,0.1)">🛠</div>
+          <div class="stat-value" style="color:var(--purple)">${data.skills_count}</div>
+          <div class="stat-label">Skills Listed</div>
+        </div>
+      `;
+      if (data.skills_count === 0) {
+        document.getElementById('profile-prompt').style.display = 'block';
+      }
+    }
+
+    async function loadApplications() {
+      const { data, ok } = await MB.api('/students/applications');
+      const el = document.getElementById('applications-list');
+      if (!ok || !data.length) {
+        el.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><h3>No applications yet</h3><p>Start by finding a mentor or browsing internships</p><a href="/pages/matching.html" class="btn btn-primary" style="margin-top:14px">Find Mentor →</a></div>`;
+        return;
+      }
+      el.innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Type</th><th>Name</th><th>Status</th><th>Match Score</th><th>Date</th></tr></thead>
+        <tbody>
+        ${data.slice(0, 10).map(a => `
+          <tr>
+            <td>${MB.badgeHtml(a.type, a.type === 'mentor' ? 'purple' : 'blue')}</td>
+            <td><strong>${a.type === 'mentor' ? (a.mentor_name || '—') : (a.internship_title || '—')}</strong><br/>
+              <span style="font-size:12px;color:var(--text3)">${a.type === 'mentor' ? (a.company || '') : (a.intern_company || '')}</span>
+            </td>
+            <td>${MB.statusBadge(a.status)}</td>
+            <td>${a.match_score ? `<span style="font-family:var(--font-mono);color:var(--accent)">${a.match_score}%</span>` : '—'}</td>
+            <td style="font-size:12px;color:var(--text3)">${MB.relTime(a.created_at)}</td>
+          </tr>
+        `).join('')}
+        </tbody>
+      </table></div>`;
+    }
+
+    loadStats();
+    loadApplications();
+  </script>
+</body>
+</html>

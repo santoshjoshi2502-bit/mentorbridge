@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Find Mentor — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+
+      <div class="page-header">
+        <h1 class="page-title">✦ AI Mentor Matching</h1>
+        <p class="page-subtitle">Ranked by compatibility score based on your skills, domain & availability</p>
+      </div>
+
+      <!-- Student Profile Summary -->
+      <div id="student-summary" style="margin-bottom:24px"></div>
+
+      <!-- Algorithm Info Banner -->
+      <div class="alert alert-info" style="margin-bottom:24px">
+        <div>
+          <strong>How scores are calculated:</strong>
+          Skill Match (40%) + Domain Match (30%) + Mentor Rating (10%) + Interest Match (10%) + Availability (10%)
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="card" style="padding:16px;margin-bottom:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <input class="form-control" id="search-filter" placeholder="Search by name or skill..." style="max-width:260px" />
+        <select class="form-control" id="domain-filter" style="max-width:200px">
+          <option value="">All Domains</option>
+          <option>Web Development</option>
+          <option>Machine Learning</option>
+          <option>Mobile Development</option>
+          <option>Backend Development</option>
+          <option>Data Science</option>
+          <option>DevOps</option>
+        </select>
+        <select class="form-control" id="score-filter" style="max-width:180px">
+          <option value="0">All Scores</option>
+          <option value="70">High Match (70%+)</option>
+          <option value="40">Medium (40%+)</option>
+        </select>
+        <span id="result-count" style="color:var(--text3);font-size:14px;margin-left:auto"></span>
+      </div>
+
+      <!-- Mentor Cards Grid -->
+      <div id="mentors-grid" class="grid-auto">
+        <div class="loading"><div class="spinner"></div><span>Running AI matching algorithm...</span></div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Apply Modal (injected dynamically) -->
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireRole('student')) {}
+    MB.renderNavbar('match');
+    MB.renderSidebar('match');
+
+    let allMentors = [];
+    let studentProfile = null;
+
+    async function loadMatches() {
+      const grid = document.getElementById('mentors-grid');
+      MB.loading(grid, 'Running AI matching algorithm...');
+
+      const { data, ok, error } = await MB.api('/mentors/match');
+
+      if (!ok) {
+        if (error && error.includes('profile')) {
+          grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:40px">
+            <div style="font-size:48px;margin-bottom:16px">🚀</div>
+            <h3 style="margin-bottom:8px">Complete your profile first</h3>
+            <p style="margin-bottom:20px">Add your skills and domain to get AI-powered mentor matches.</p>
+            <a href="/pages/student-profile.html" class="btn btn-primary">Complete Profile →</a>
+          </div>`;
+        } else {
+          grid.innerHTML = `<div class="alert alert-error">${error}</div>`;
+        }
+        return;
+      }
+
+      studentProfile = data.student_profile;
+      allMentors = data.matches;
+
+      // Show student profile summary
+      renderStudentSummary();
+      renderMentors(allMentors);
+    }
+
+    function renderStudentSummary() {
+      if (!studentProfile) return;
+      const el = document.getElementById('student-summary');
+      const skills = (studentProfile.skills || '').split(',').filter(Boolean);
+      el.innerHTML = `
+        <div class="card" style="border-color:var(--border2)">
+          <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+            <div>
+              <div style="font-size:12px;color:var(--text3);margin-bottom:4px">YOUR PROFILE</div>
+              <div style="font-family:var(--font-mono);font-size:13px;color:var(--text2)">
+                Domain: <span style="color:var(--accent)">${studentProfile.domain || 'Not set'}</span>
+                &nbsp;·&nbsp; Skills: <span style="color:var(--accent)">${skills.length}</span>
+              </div>
+            </div>
+            <div class="skills-list" style="flex:1">${skills.slice(0,6).map(s => MB.skillTagHtml(s)).join('')}${skills.length > 6 ? `<span style="color:var(--text3);font-size:12px">+${skills.length - 6} more</span>` : ''}</div>
+            <a href="/pages/student-profile.html" class="btn btn-ghost btn-sm">Edit Profile</a>
+          </div>
+        </div>`;
+    }
+
+    function renderMentors(mentors) {
+      const grid = document.getElementById('mentors-grid');
+      document.getElementById('result-count').textContent = `${mentors.length} mentor${mentors.length !== 1 ? 's' : ''} found`;
+
+      if (!mentors.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-icon">🔍</div>
+          <h3>No mentors found</h3>
+          <p>Try updating your profile with more skills or a broader domain</p>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = mentors.map((m, i) => {
+        const skills = (m.skills || '').split(',').map(s => s.trim()).filter(Boolean);
+        const matched = m.matched_skills || [];
+        const avail = (() => { try { return JSON.parse(m.availability || '[]'); } catch { return []; } })();
+        const rankStyle = i === 0 ? 'border-color:var(--green)' : i === 1 ? 'border-color:var(--accent)' : '';
+
+        return `<div class="mentor-card" style="${rankStyle}">
+          ${i === 0 ? '<div style="position:absolute;top:12px;right:12px;font-size:11px;background:rgba(62,207,142,0.15);color:var(--green);padding:3px 8px;border-radius:100px;border:1px solid rgba(62,207,142,0.3)">⭐ Best Match</div>' : ''}
+
+          <div class="mentor-header">
+            ${MB.avatarHtml(m.name, 'avatar-lg')}
+            <div class="mentor-info">
+              <h3>${m.name}</h3>
+              <p>${m.expertise || 'Software Engineer'}</p>
+              <span class="mentor-company">${m.company || ''} · ${m.experience_years || 0}y exp</span>
+            </div>
+            <div class="match-score-badge">
+              <div class="score-num" style="color:${MB.scoreColor(m.match_score)}">${m.match_score}%</div>
+              <div class="score-label">match</div>
+            </div>
+          </div>
+
+          <div class="score-breakdown">
+            ${Object.entries(m.breakdown || {}).map(([key, val]) => {
+              const labels = { skill_match: 'Skill Match', domain_match: 'Domain Match', rating_score: 'Rating', interest_match: 'Interests', availability_score: 'Availability' };
+              return `<div class="score-row">
+                <span class="score-row-label">${labels[key] || key}</span>
+                <div class="score-row-bar score-bar"><div class="score-bar-fill" style="width:${val}%"></div></div>
+                <span class="score-row-val">${val}%</span>
+              </div>`;
+            }).join('')}
+          </div>
+
+          <div style="margin-bottom:12px">
+            <div style="font-size:12px;color:var(--text3);margin-bottom:6px">SKILLS</div>
+            <div class="skills-list">
+              ${skills.map(s => MB.skillTagHtml(s, matched.includes(s.toLowerCase()))).join('')}
+            </div>
+          </div>
+
+          ${avail.length ? `<div style="margin-bottom:12px">
+            <div style="font-size:12px;color:var(--text3);margin-bottom:6px">AVAILABILITY</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              ${avail.map(d => `<span style="padding:3px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;font-size:11px;color:var(--text2)">${d}</span>`).join('')}
+            </div>
+          </div>` : ''}
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+            <div style="display:flex;align-items:center;gap:4px">
+              ${MB.ratingStars(m.rating)}
+              <span style="font-size:12px;color:var(--text2);margin-left:4px">${m.rating} (${m.rating_count})</span>
+            </div>
+            <span style="font-size:12px;color:${m.current_mentees < m.max_mentees ? 'var(--green)' : 'var(--red)'}">
+              ${m.current_mentees < m.max_mentees ? `${m.max_mentees - m.current_mentees} slots open` : 'Full'}
+            </span>
+          </div>
+
+          <div style="margin-top:14px;display:flex;gap:8px">
+            <button class="btn btn-primary btn-sm" style="flex:1" onclick="applyMentor(${m.id}, '${m.name}')">
+              Request Mentorship
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="messageMentor(${m.id})">💬</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function applyMentor(mentorId, mentorName) {
+      let msg = '';
+      const closeModal = MB.showModal(
+        `Request Mentorship from ${mentorName}`,
+        `<div class="form-group">
+          <label class="form-label">Message (optional)</label>
+          <textarea class="form-control" id="apply-msg" rows="4"
+            placeholder="Introduce yourself and explain what you're looking for in a mentor..."></textarea>
+        </div>`,
+        async () => {
+          msg = document.getElementById('apply-msg')?.value || '';
+          const { ok, error } = await MB.api('/applications/mentor', {
+            method: 'POST', body: { mentor_id: mentorId, message: msg }
+          });
+          if (ok) MB.toast('Mentorship request sent! 🎉', 'success');
+          else MB.toast(error || 'Failed to send request', 'error');
+        }
+      );
+    }
+
+    function messageMentor(mentorId) {
+      window.location.href = `/pages/messages.html?user=${mentorId}`;
+    }
+
+    // Filters
+    function applyFilters() {
+      const search = document.getElementById('search-filter').value.toLowerCase();
+      const domain = document.getElementById('domain-filter').value.toLowerCase();
+      const minScore = parseInt(document.getElementById('score-filter').value) || 0;
+
+      const filtered = allMentors.filter(m => {
+        const nameMatch = m.name?.toLowerCase().includes(search) || (m.skills || '').toLowerCase().includes(search);
+        const domainMatch = !domain || (m.domain || '').toLowerCase().includes(domain);
+        const scoreMatch = m.match_score >= minScore;
+        return nameMatch && domainMatch && scoreMatch;
+      });
+      renderMentors(filtered);
+    }
+
+    ['search-filter', 'domain-filter', 'score-filter'].forEach(id => {
+      document.getElementById(id).addEventListener('input', applyFilters);
+      document.getElementById(id).addEventListener('change', applyFilters);
+    });
+
+    loadMatches();
+  </script>
+</body>
+</html>

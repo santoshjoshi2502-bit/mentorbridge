@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mentor Dashboard — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1 class="page-title" id="welcome-title">Mentor Dashboard</h1>
+        <p class="page-subtitle">Manage your mentees and incoming requests</p>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="spinner"></div></div>
+      </div>
+
+      <!-- Pending Requests Alert -->
+      <div id="pending-alert" style="display:none;margin-bottom:24px"></div>
+
+      <div class="grid-2">
+        <!-- Incoming Requests -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+            <h3>Mentorship Requests</h3>
+            <a href="/pages/mentor-requests.html" class="btn btn-ghost btn-sm">View All</a>
+          </div>
+          <div id="requests-list"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+
+        <!-- Profile Summary -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+            <h3>Your Profile</h3>
+            <a href="/pages/mentor-profile.html" class="btn btn-outline btn-sm">Edit</a>
+          </div>
+          <div id="mentor-profile-summary"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireRole('mentor')) {}
+    const user = MB.getUser();
+    MB.renderNavbar();
+    MB.renderSidebar('dashboard');
+    document.getElementById('welcome-title').textContent = `Welcome, ${user.name.split(' ')[0]} 👋`;
+
+    async function loadStats() {
+      const { data, ok } = await MB.api('/mentors/dashboard-stats');
+      const grid = document.getElementById('stats-grid');
+      if (!ok) return;
+      grid.innerHTML = `
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(79,142,247,0.1)">👥</div>
+          <div class="stat-value">${data.current_mentees || 0}</div>
+          <div class="stat-label">Active Mentees</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(245,166,35,0.1)">⏳</div>
+          <div class="stat-value" style="color:var(--amber)">${data.pending_requests || 0}</div>
+          <div class="stat-label">Pending Requests</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:rgba(62,207,142,0.1)">⭐</div>
+          <div class="stat-value" style="color:var(--green)">${data.rating || '—'}</div>
+          <div class="stat-label">Avg Rating (${data.rating_count || 0} reviews)</div>
+        </div>`;
+
+      if (data.pending_requests > 0) {
+        document.getElementById('pending-alert').style.display = 'block';
+        document.getElementById('pending-alert').innerHTML = `
+          <div class="alert alert-info">
+            📬 You have <strong>${data.pending_requests}</strong> pending mentorship request${data.pending_requests > 1 ? 's' : ''}.
+            <a href="/pages/mentor-requests.html" style="margin-left:8px;color:var(--accent2)">Review now →</a>
+          </div>`;
+      }
+    }
+
+    async function loadRequests() {
+      const { data, ok } = await MB.api('/mentors/requests');
+      const el = document.getElementById('requests-list');
+      if (!ok || !data.length) {
+        el.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><h3>No requests yet</h3><p>Students will send mentorship requests here</p></div>`;
+        return;
+      }
+      const pending = data.filter(r => r.status === 'pending').slice(0, 5);
+      if (!pending.length) {
+        el.innerHTML = `<div style="color:var(--text3);font-size:14px;padding:20px 0">All requests have been reviewed.</div>`;
+        return;
+      }
+      el.innerHTML = pending.map(r => `
+        <div style="padding:14px 0;border-bottom:1px solid var(--border)">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            ${MB.avatarHtml(r.student_name)}
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:14px">${r.student_name}</div>
+              <div style="font-size:12px;color:var(--text3)">${r.college || ''} · ${r.student_domain || 'No domain set'}</div>
+            </div>
+            ${MB.statusBadge(r.status)}
+          </div>
+          <div class="skills-list" style="margin-bottom:10px">
+            ${(r.student_skills || '').split(',').filter(Boolean).map(s => MB.skillTagHtml(s.trim())).join('')}
+          </div>
+          ${r.message ? `<div style="font-size:13px;color:var(--text2);margin-bottom:10px;padding:8px;background:var(--bg2);border-radius:6px">"${r.message}"</div>` : ''}
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-success btn-sm" onclick="respond(${r.id}, 'accepted')">✓ Accept</button>
+            <button class="btn btn-danger btn-sm" onclick="respond(${r.id}, 'rejected')">✗ Decline</button>
+            <button class="btn btn-ghost btn-sm" onclick="window.location='/pages/messages.html?user=${r.student_id}'">💬 Chat</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function respond(id, status) {
+      const { ok, error } = await MB.api(`/mentors/requests/${id}`, { method: 'PUT', body: { status } });
+      if (ok) { MB.toast(`Request ${status}!`, 'success'); loadRequests(); loadStats(); }
+      else MB.toast(error || 'Failed', 'error');
+    }
+
+    async function loadProfile() {
+      const { data, ok } = await MB.api('/mentors/profile');
+      const el = document.getElementById('mentor-profile-summary');
+      if (!ok) { el.innerHTML = '<p style="color:var(--text3)">Could not load profile</p>'; return; }
+
+      const skills = (data.skills || '').split(',').filter(Boolean);
+      const avail = (() => { try { return JSON.parse(data.availability || '[]'); } catch { return []; } })();
+
+      el.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+          ${MB.avatarHtml(data.name, 'avatar-lg')}
+          <div>
+            <div style="font-weight:600">${data.name}</div>
+            <div style="font-size:13px;color:var(--text3)">${data.expertise || ''} · ${data.company || ''}</div>
+            <div style="display:flex;align-items:center;gap:4px;margin-top:2px">${MB.ratingStars(data.rating || 0)}<span style="font-size:12px;color:var(--text2);margin-left:4px">${data.rating || '—'}</span></div>
+          </div>
+        </div>
+        ${data.bio ? `<p style="font-size:13px;margin-bottom:14px">${data.bio}</p>` : ''}
+        <div style="margin-bottom:12px">
+          <div style="font-size:11px;color:var(--text3);margin-bottom:5px">EXPERTISE</div>
+          <div class="skills-list">${skills.map(s => MB.skillTagHtml(s)).join('')}</div>
+        </div>
+        ${avail.length ? `<div>
+          <div style="font-size:11px;color:var(--text3);margin-bottom:5px">AVAILABILITY</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            ${avail.map(d => `<span style="padding:3px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;font-size:12px;color:var(--text2)">${d}</span>`).join('')}
+          </div>
+        </div>` : ''}
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:13px">
+          <span style="color:var(--text3)">Mentees: <strong style="color:var(--text)">${data.current_mentees}/${data.max_mentees}</strong></span>
+          <span style="color:var(--text3)">${data.experience_years}+ years exp</span>
+        </div>`;
+    }
+
+    loadStats();
+    loadRequests();
+    loadProfile();
+  </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <div class="auth-page" style="margin-top:64px">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <h1>Mentor<span style="color:var(--accent)">Bridge</span></h1>
+        <p style="font-size:14px;color:var(--text3);margin-top:4px">AI-Powered Mentor Matching</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Sign In</button>
+        <button class="auth-tab" data-tab="register">Register</button>
+      </div>
+
+      <!-- Login Form -->
+      <div id="login-form">
+        <div id="login-alert"></div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-control" id="login-email" placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" class="form-control" id="login-password" placeholder="••••••••" />
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" id="login-btn">Sign In</button>
+        <div style="margin-top:20px;padding:12px;background:var(--bg2);border-radius:var(--radius-sm);font-size:12px;color:var(--text3)">
+          <strong style="color:var(--text2)">Demo accounts</strong> (password: admin123)<br/>
+          Admin: admin@mentorbridge.com<br/>
+          Mentor: priya@example.com<br/>
+          <em>Or register a new student account below</em>
+        </div>
+      </div>
+
+      <!-- Register Form -->
+      <div id="register-form" style="display:none">
+        <div id="register-alert"></div>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" class="form-control" id="reg-name" placeholder="Your full name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-control" id="reg-email" placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" class="form-control" id="reg-password" placeholder="Min. 6 characters" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">I am a...</label>
+          <div class="role-selector">
+            <div class="role-option active" data-role="student">
+              <div class="role-icon">🎓</div>
+              <span>Student</span>
+            </div>
+            <div class="role-option" data-role="mentor">
+              <div class="role-icon">👨‍💼</div>
+              <span>Mentor</span>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" id="register-btn">Create Account</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    MB.renderNavbar();
+    MB.redirectIfLoggedIn();
+
+    let selectedRole = 'student';
+
+    // Tab switching
+    document.querySelectorAll('.auth-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const isLogin = tab.dataset.tab === 'login';
+        document.getElementById('login-form').style.display = isLogin ? '' : 'none';
+        document.getElementById('register-form').style.display = isLogin ? 'none' : '';
+      });
+    });
+
+    // Role selection
+    document.querySelectorAll('.role-option').forEach(opt => {
+      opt.addEventListener('click', () => {
+        document.querySelectorAll('.role-option').forEach(o => o.classList.remove('active'));
+        opt.classList.add('active');
+        selectedRole = opt.dataset.role;
+      });
+    });
+
+    // Login
+    document.getElementById('login-btn').addEventListener('click', async () => {
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const alertEl = document.getElementById('login-alert');
+
+      if (!email || !password) {
+        alertEl.innerHTML = '<div class="alert alert-error" style="margin-bottom:16px">Please fill in all fields</div>';
+        return;
+      }
+
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true; btn.textContent = 'Signing in...';
+
+      const { data, ok, error } = await MB.api('/auth/login', {
+        method: 'POST', body: { email, password }
+      });
+
+      btn.disabled = false; btn.textContent = 'Sign In';
+
+      if (!ok) {
+        alertEl.innerHTML = `<div class="alert alert-error" style="margin-bottom:16px">${error}</div>`;
+        return;
+      }
+
+      MB.setAuth(data.token, data.user);
+      MB.toast('Welcome back, ' + data.user.name + '!', 'success');
+
+      const redirect = { student: '/pages/student-dashboard.html', mentor: '/pages/mentor-dashboard.html', admin: '/pages/admin-dashboard.html' };
+      setTimeout(() => window.location.href = redirect[data.user.role] || '/', 500);
+    });
+
+    // Register
+    document.getElementById('register-btn').addEventListener('click', async () => {
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const alertEl = document.getElementById('register-alert');
+
+      if (!name || !email || !password) {
+        alertEl.innerHTML = '<div class="alert alert-error" style="margin-bottom:16px">Please fill in all fields</div>';
+        return;
+      }
+      if (password.length < 6) {
+        alertEl.innerHTML = '<div class="alert alert-error" style="margin-bottom:16px">Password must be at least 6 characters</div>';
+        return;
+      }
+
+      const btn = document.getElementById('register-btn');
+      btn.disabled = true; btn.textContent = 'Creating account...';
+
+      const { data, ok, error } = await MB.api('/auth/register', {
+        method: 'POST', body: { name, email, password, role: selectedRole }
+      });
+
+      btn.disabled = false; btn.textContent = 'Create Account';
+
+      if (!ok) {
+        alertEl.innerHTML = `<div class="alert alert-error" style="margin-bottom:16px">${error}</div>`;
+        return;
+      }
+
+      MB.setAuth(data.token, data.user);
+      MB.toast('Account created! Welcome to MentorBridge 🎉', 'success');
+
+      const redirect = { student: '/pages/student-dashboard.html', mentor: '/pages/mentor-dashboard.html', admin: '/pages/admin-dashboard.html' };
+      setTimeout(() => window.location.href = redirect[data.user.role] || '/', 600);
+    });
+
+    // Enter key support
+    ['login-email', 'login-password'].forEach(id => {
+      document.getElementById(id)?.addEventListener('keypress', e => {
+        if (e.key === 'Enter') document.getElementById('login-btn').click();
+      });
+    });
+  </script>
+</body>
+</html>

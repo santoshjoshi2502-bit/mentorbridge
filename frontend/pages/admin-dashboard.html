@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1 class="page-title">▦ Admin Dashboard</h1>
+        <p class="page-subtitle">Platform overview and management</p>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="spinner"></div></div>
+      </div>
+
+      <!-- Verification Alert -->
+      <div id="verify-alert" style="display:none;margin-bottom:24px"></div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="users">Users</button>
+        <button class="tab-btn" data-tab="applications">Applications</button>
+        <button class="tab-btn" data-tab="internships">Internships</button>
+        <button class="tab-btn" data-tab="post-intern">Post Internship</button>
+      </div>
+
+      <!-- Users Tab -->
+      <div class="tab-panel active" id="tab-users">
+        <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+          <input class="form-control" id="user-search" placeholder="Search by name or email..." style="max-width:280px" />
+          <select class="form-control" id="role-filter" style="max-width:160px">
+            <option value="">All Roles</option>
+            <option value="student">Students</option>
+            <option value="mentor">Mentors</option>
+            <option value="admin">Admins</option>
+          </select>
+        </div>
+        <div class="card" style="padding:0">
+          <div class="table-wrap" id="users-table">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Applications Tab -->
+      <div class="tab-panel" id="tab-applications">
+        <div class="card" style="padding:0">
+          <div class="table-wrap" id="applications-table">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Internships Tab -->
+      <div class="tab-panel" id="tab-internships">
+        <div class="card" style="padding:0">
+          <div class="table-wrap" id="internships-table">
+            <div class="loading"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Post Internship Tab -->
+      <div class="tab-panel" id="tab-post-intern">
+        <div class="card" style="max-width:600px">
+          <h3 style="margin-bottom:20px">Post New Internship</h3>
+          <div id="post-alert"></div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Job Title *</label>
+              <input class="form-control" id="i-title" placeholder="e.g. Frontend Developer Intern" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Company *</label>
+              <input class="form-control" id="i-company" placeholder="Company name" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" id="i-desc" rows="3" placeholder="Role description..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Required Skills *</label>
+            <input class="form-control" id="i-skills" placeholder="React, Node.js, MongoDB" />
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Domain</label>
+              <select class="form-control" id="i-domain">
+                <option value="">Select</option>
+                <option>Web Development</option>
+                <option>Machine Learning</option>
+                <option>Mobile Development</option>
+                <option>Backend Development</option>
+                <option>Data Science</option>
+                <option>DevOps</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Location</label>
+              <input class="form-control" id="i-location" placeholder="City or Remote" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Duration</label>
+              <input class="form-control" id="i-duration" placeholder="e.g. 3 months" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Stipend</label>
+              <input class="form-control" id="i-stipend" placeholder="e.g. ₹10,000/month" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Deadline</label>
+              <input class="form-control" type="date" id="i-deadline" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Type</label>
+              <select class="form-control" id="i-remote">
+                <option value="1">Remote</option>
+                <option value="0">On-site</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" id="post-intern-btn">Post Internship</button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireRole('admin')) {}
+    MB.renderNavbar();
+    MB.renderSidebar('dashboard');
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+        if (btn.dataset.tab === 'applications') loadApplications();
+        if (btn.dataset.tab === 'internships') loadInternships();
+      });
+    });
+
+    async function loadStats() {
+      const { data, ok } = await MB.api('/admin/stats');
+      const grid = document.getElementById('stats-grid');
+      if (!ok) return;
+      grid.innerHTML = `
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(79,142,247,0.1)">👥</div>
+          <div class="stat-value">${data.users}</div><div class="stat-label">Total Users</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(62,207,142,0.1)">🎓</div>
+          <div class="stat-value" style="color:var(--green)">${data.students}</div><div class="stat-label">Students</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(155,126,248,0.1)">👨‍💼</div>
+          <div class="stat-value" style="color:var(--purple)">${data.mentors}</div><div class="stat-label">Mentors</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(245,166,35,0.1)">💼</div>
+          <div class="stat-value" style="color:var(--amber)">${data.internships}</div><div class="stat-label">Internships</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:rgba(79,142,247,0.1)">📋</div>
+          <div class="stat-value">${data.applications}</div><div class="stat-label">Applications</div></div>
+        <div class="stat-card" style="border-color:${data.pending_mentors > 0 ? 'var(--amber)' : ''}">
+          <div class="stat-icon" style="background:rgba(245,101,101,0.1)">⚠️</div>
+          <div class="stat-value" style="color:var(--red)">${data.pending_mentors}</div>
+          <div class="stat-label">Unverified Mentors</div></div>`;
+
+      if (data.pending_mentors > 0) {
+        document.getElementById('verify-alert').style.display = 'block';
+        document.getElementById('verify-alert').innerHTML = `<div class="alert alert-info">
+          ⚠️ <strong>${data.pending_mentors}</strong> mentor${data.pending_mentors > 1 ? 's' : ''} pending verification.
+          Review and verify them in the Users tab.
+        </div>`;
+      }
+    }
+
+    let allUsers = [];
+    async function loadUsers() {
+      const { data, ok } = await MB.api('/admin/users');
+      const el = document.getElementById('users-table');
+      if (!ok) { el.innerHTML = '<div class="alert alert-error" style="margin:16px">Failed to load users</div>'; return; }
+      allUsers = data;
+      renderUsersTable(allUsers);
+    }
+
+    function renderUsersTable(users) {
+      const el = document.getElementById('users-table');
+      if (!users.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><h3>No users found</h3></div>'; return; }
+      el.innerHTML = `<table>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Verified</th><th>Joined</th><th>Actions</th></tr></thead>
+        <tbody>${users.map(u => `
+          <tr>
+            <td><strong>${u.name}</strong></td>
+            <td style="color:var(--text2)">${u.email}</td>
+            <td>${MB.badgeHtml(u.role, u.role === 'admin' ? 'purple' : u.role === 'mentor' ? 'blue' : 'green')}</td>
+            <td>${u.is_verified
+              ? '<span style="color:var(--green)">✓ Verified</span>'
+              : `<button class="btn btn-sm" style="background:rgba(245,166,35,0.1);color:var(--amber);border:1px solid rgba(245,166,35,0.3)" onclick="verifyUser(${u.id})">Verify</button>`}
+            </td>
+            <td style="font-size:12px;color:var(--text3)">${new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+            <td>
+              <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id}, '${u.name}')">Delete</button>
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+    }
+
+    async function verifyUser(id) {
+      const { ok } = await MB.api(`/admin/users/${id}/verify`, { method: 'PUT' });
+      if (ok) { MB.toast('User verified!', 'success'); loadUsers(); loadStats(); }
+    }
+
+    async function deleteUser(id, name) {
+      MB.showModal(`Delete User`, `<p>Are you sure you want to delete <strong>${name}</strong>? This action is irreversible.</p>`,
+        async () => {
+          const { ok } = await MB.api(`/admin/users/${id}`, { method: 'DELETE' });
+          if (ok) { MB.toast('User deleted', 'info'); loadUsers(); loadStats(); }
+        }
+      );
+    }
+
+    // Search + filter
+    function filterUsers() {
+      const search = document.getElementById('user-search').value.toLowerCase();
+      const role = document.getElementById('role-filter').value;
+      renderUsersTable(allUsers.filter(u =>
+        (!search || u.name.toLowerCase().includes(search) || u.email.toLowerCase().includes(search)) &&
+        (!role || u.role === role)
+      ));
+    }
+    document.getElementById('user-search').addEventListener('input', filterUsers);
+    document.getElementById('role-filter').addEventListener('change', filterUsers);
+
+    async function loadApplications() {
+      const { data, ok } = await MB.api('/admin/applications');
+      const el = document.getElementById('applications-table');
+      if (!ok || !data.length) { el.innerHTML = '<div class="empty-state" style="padding:40px"><div class="empty-icon">📋</div><h3>No applications</h3></div>'; return; }
+      el.innerHTML = `<table>
+        <thead><tr><th>Type</th><th>Student</th><th>Mentor / Internship</th><th>Status</th><th>Match Score</th><th>Date</th></tr></thead>
+        <tbody>${data.map(a => `<tr>
+          <td>${MB.badgeHtml(a.type, a.type === 'mentor' ? 'purple' : 'blue')}</td>
+          <td><strong>${a.student_name}</strong></td>
+          <td style="color:var(--text2)">${a.type === 'mentor' ? (a.mentor_name || '—') : (a.internship_title || '—')}</td>
+          <td>${MB.statusBadge(a.status)}</td>
+          <td style="font-family:var(--font-mono);color:var(--accent)">${a.match_score ? a.match_score + '%' : '—'}</td>
+          <td style="font-size:12px;color:var(--text3)">${MB.relTime(a.created_at)}</td>
+        </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    async function loadInternships() {
+      const { data, ok } = await MB.api('/internships');
+      const el = document.getElementById('internships-table');
+      if (!ok || !data.length) { el.innerHTML = '<div class="empty-state" style="padding:40px"><div class="empty-icon">💼</div><h3>No internships posted</h3></div>'; return; }
+      el.innerHTML = `<table>
+        <thead><tr><th>Title</th><th>Company</th><th>Domain</th><th>Stipend</th><th>Deadline</th><th>Remote</th></tr></thead>
+        <tbody>${data.map(i => `<tr>
+          <td><strong>${i.title}</strong></td>
+          <td style="color:var(--accent)">${i.company}</td>
+          <td>${MB.badgeHtml(i.domain || 'General', 'blue')}</td>
+          <td style="color:var(--green)">${i.stipend || '—'}</td>
+          <td style="font-size:12px;color:var(--text3)">${i.deadline ? new Date(i.deadline).toLocaleDateString('en-IN') : '—'}</td>
+          <td>${i.is_remote ? MB.badgeHtml('Remote', 'green') : MB.badgeHtml('On-site', 'amber')}</td>
+        </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    // Post internship
+    document.getElementById('post-intern-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('post-intern-btn');
+      const alertEl = document.getElementById('post-alert');
+      const title = document.getElementById('i-title').value;
+      const company = document.getElementById('i-company').value;
+      const skills = document.getElementById('i-skills').value;
+      if (!title || !company || !skills) {
+        alertEl.innerHTML = '<div class="alert alert-error" style="margin-bottom:16px">Title, company, and skills are required</div>';
+        return;
+      }
+      btn.disabled = true; btn.textContent = 'Posting...';
+      const { ok, error } = await MB.api('/internships', {
+        method: 'POST',
+        body: {
+          title, company, skills,
+          description: document.getElementById('i-desc').value,
+          domain: document.getElementById('i-domain').value,
+          location: document.getElementById('i-location').value,
+          duration: document.getElementById('i-duration').value,
+          stipend: document.getElementById('i-stipend').value,
+          deadline: document.getElementById('i-deadline').value,
+          is_remote: document.getElementById('i-remote').value,
+          required_skills: skills
+        }
+      });
+      btn.disabled = false; btn.textContent = 'Post Internship';
+      if (ok) { alertEl.innerHTML = '<div class="alert alert-success" style="margin-bottom:16px">✅ Internship posted successfully!</div>'; loadStats(); }
+      else alertEl.innerHTML = `<div class="alert alert-error" style="margin-bottom:16px">${error}</div>`;
+    });
+
+    loadStats();
+    loadUsers();
+  </script>
+</body>
+</html>

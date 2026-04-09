@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mentorship Requests — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1 class="page-title">◈ Mentorship Requests</h1>
+        <p class="page-subtitle">Review and respond to student mentorship requests</p>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" data-status="all">All</button>
+        <button class="tab-btn" data-status="pending">Pending</button>
+        <button class="tab-btn" data-status="accepted">Accepted</button>
+        <button class="tab-btn" data-status="rejected">Rejected</button>
+      </div>
+
+      <div id="requests-container">
+        <div class="loading"><div class="spinner"></div><span>Loading requests...</span></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireRole('mentor')) {}
+    MB.renderNavbar();
+    MB.renderSidebar('requests');
+
+    let allRequests = [];
+    let currentFilter = 'all';
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.status;
+        renderRequests();
+      });
+    });
+
+    async function loadRequests() {
+      const { data, ok } = await MB.api('/mentors/requests');
+      if (!ok) {
+        document.getElementById('requests-container').innerHTML = '<div class="alert alert-error">Failed to load requests</div>';
+        return;
+      }
+      allRequests = data;
+      renderRequests();
+    }
+
+    function renderRequests() {
+      const filtered = currentFilter === 'all' ? allRequests : allRequests.filter(r => r.status === currentFilter);
+      const container = document.getElementById('requests-container');
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <h3>No ${currentFilter === 'all' ? '' : currentFilter} requests</h3>
+          <p>${currentFilter === 'pending' ? 'No pending requests at the moment' : 'Nothing to show here'}</p>
+        </div>`;
+        return;
+      }
+
+      container.innerHTML = `<div class="grid-auto">${filtered.map(r => {
+        const skills = (r.student_skills || '').split(',').filter(Boolean);
+        return `<div class="card">
+          <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:14px">
+            ${MB.avatarHtml(r.student_name, 'avatar-lg')}
+            <div style="flex:1">
+              <div style="font-weight:700;font-size:15px">${r.student_name}</div>
+              <div style="font-size:13px;color:var(--text3)">${r.college || 'College not set'}</div>
+              <div style="font-size:13px;color:var(--text2)">Domain: ${r.student_domain || 'Not specified'}</div>
+            </div>
+            ${MB.statusBadge(r.status)}
+          </div>
+
+          ${skills.length ? `<div style="margin-bottom:12px">
+            <div style="font-size:11px;color:var(--text3);margin-bottom:5px">SKILLS</div>
+            <div class="skills-list">${skills.slice(0,6).map(s => MB.skillTagHtml(s.trim())).join('')}</div>
+          </div>` : ''}
+
+          ${r.match_score ? `<div style="margin-bottom:12px">
+            <div style="font-size:11px;color:var(--text3);margin-bottom:4px">MATCH SCORE</div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="score-bar" style="flex:1"><div class="score-bar-fill" style="width:${r.match_score}%"></div></div>
+              <span style="font-family:var(--font-mono);font-size:13px;color:var(--accent)">${r.match_score}%</span>
+            </div>
+          </div>` : ''}
+
+          ${r.message ? `<div style="padding:10px 12px;background:var(--bg2);border-radius:var(--radius-sm);font-size:13px;color:var(--text2);margin-bottom:14px;border-left:3px solid var(--border2)">
+            "${r.message}"
+          </div>` : ''}
+
+          <div style="font-size:12px;color:var(--text3);margin-bottom:12px">Received: ${MB.relTime(r.created_at)}</div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${r.status === 'pending' ? `
+              <button class="btn btn-success btn-sm" onclick="respond(${r.id}, 'accepted')">✓ Accept</button>
+              <button class="btn btn-danger btn-sm" onclick="respond(${r.id}, 'rejected')">✗ Decline</button>
+            ` : `<span style="font-size:13px;color:var(--text3)">Responded ${MB.relTime(r.updated_at || r.created_at)}</span>`}
+            <button class="btn btn-ghost btn-sm" onclick="window.location='/pages/messages.html?user=${r.student_id}'">💬 Chat</button>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    async function respond(id, status) {
+      const { ok, error } = await MB.api(`/mentors/requests/${id}`, { method: 'PUT', body: { status } });
+      if (ok) {
+        MB.toast(status === 'accepted' ? '✅ Request accepted!' : '❌ Request declined', status === 'accepted' ? 'success' : 'info');
+        loadRequests();
+      } else MB.toast(error || 'Failed', 'error');
+    }
+
+    loadRequests();
+  </script>
+</body>
+</html>

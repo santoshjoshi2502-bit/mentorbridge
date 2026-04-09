@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Profile — MentorBridge</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <div class="page-header">
+        <h1 class="page-title">My Profile</h1>
+        <p class="page-subtitle">Keep your skills and interests updated for better matches</p>
+      </div>
+
+      <div class="grid-2" style="gap:24px">
+        <div>
+          <!-- Academic Info -->
+          <div class="card" style="margin-bottom:24px">
+            <h3 style="margin-bottom:20px">Academic Info</h3>
+
+            <div class="form-group">
+              <label class="form-label">Full Name</label>
+              <input class="form-control" id="p-name" placeholder="Your full name"/>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Email <span style="font-size:11px;color:var(--text3)">(cannot be changed)</span></label>
+              <input class="form-control" id="p-email" readonly style="opacity:0.6;cursor:not-allowed"/>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">College / University</label>
+              <input class="form-control" id="p-college" placeholder="e.g. SAGE University Indore"/>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Year of Study</label>
+              <select class="form-control" id="p-year">
+                <option value="">Select year</option>
+                <option value="1">1st Year</option>
+                <option value="2">2nd Year</option>
+                <option value="3">3rd Year</option>
+                <option value="4">4th Year</option>
+                <option value="5">5th Year</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Bio</label>
+              <textarea class="form-control" id="p-bio" rows="3"
+                placeholder="Tell mentors about yourself, your goals, projects..."></textarea>
+            </div>
+          </div>
+
+          <!-- Skills & Interests -->
+          <div class="card">
+            <h3 style="margin-bottom:20px">Skills &amp; Interests</h3>
+
+            <div class="form-group">
+              <label class="form-label">Skills <span style="color:var(--accent)">*</span></label>
+              <input class="form-control" id="p-skills" placeholder="React, Node.js, Python, MongoDB"/>
+              <div class="form-hint">Comma-separated. These drive your mentor matches.</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Primary Domain <span style="color:var(--accent)">*</span></label>
+              <select class="form-control" id="p-domain">
+                <option value="">Select domain</option>
+                <option>Web Development</option>
+                <option>Machine Learning</option>
+                <option>Mobile Development</option>
+                <option>Backend Development</option>
+                <option>Data Science</option>
+                <option>DevOps</option>
+                <option>Cybersecurity</option>
+                <option>UI/UX Design</option>
+                <option>Blockchain</option>
+                <option>Cloud Computing</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Interests</label>
+              <input class="form-control" id="p-interests" placeholder="Open source, AI, Startups"/>
+              <div class="form-hint">Comma-separated topics you're passionate about</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Availability (days you can meet)</label>
+              <div id="avail-picker" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="save-btn">Save Profile</button>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div>
+          <div class="card" style="margin-bottom:24px">
+            <h3 style="margin-bottom:16px">Resume</h3>
+            <div id="resume-status" style="margin-bottom:12px"></div>
+            <label class="form-label">Upload Resume (PDF / Word, max 5MB)</label>
+            <div id="resume-drop"
+              style="border:2px dashed var(--border);border-radius:var(--radius);padding:36px;text-align:center;cursor:pointer;margin-bottom:12px">
+              <div style="font-size:32px;margin-bottom:8px">&#128196;</div>
+              <div id="drop-label" style="font-size:13px;color:var(--text2)">
+                Drag &amp; drop or <span style="color:var(--accent)">browse</span>
+              </div>
+              <div style="font-size:11px;color:var(--text3);margin-top:4px">.pdf .doc .docx</div>
+              <input type="file" id="resume-file" accept=".pdf,.doc,.docx" style="display:none"/>
+            </div>
+            <button class="btn btn-outline btn-block" id="upload-btn" disabled>Upload Resume</button>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:14px">Skills Preview</h3>
+            <div id="skills-preview" class="skills-list">
+              <span style="color:var(--text3);font-size:13px">Enter skills above to preview...</span>
+            </div>
+            <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
+              <div style="font-size:12px;color:var(--text3);margin-bottom:6px">Profile completeness</div>
+              <div class="score-bar" style="height:7px">
+                <div class="score-bar-fill" id="comp-bar" style="width:0%"></div>
+              </div>
+              <div id="comp-pct" style="font-size:12px;color:var(--text2);margin-top:5px;font-family:var(--font-mono)">0% complete</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!MB.requireRole('student')) {}
+    MB.renderNavbar();
+    MB.renderSidebar('profile');
+
+    var DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    var selectedDays = [];
+
+    // Build day picker
+    var picker = document.getElementById('avail-picker');
+    DAYS.forEach(function(d) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = d;
+      btn.className = 'btn btn-ghost btn-sm';
+      btn.style.cssText = 'min-width:50px;padding:5px 10px';
+      btn.onclick = function() {
+        if (selectedDays.indexOf(d) >= 0) {
+          selectedDays = selectedDays.filter(function(x){ return x !== d; });
+          btn.className = 'btn btn-ghost btn-sm';
+        } else {
+          selectedDays.push(d);
+          btn.className = 'btn btn-primary btn-sm';
+        }
+        btn.style.cssText = 'min-width:50px;padding:5px 10px';
+      };
+      picker.appendChild(btn);
+    });
+
+    // Skills preview
+    document.getElementById('p-skills').addEventListener('input', updatePreview);
+    function updatePreview() {
+      var raw = document.getElementById('p-skills').value;
+      var skills = raw.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+      var el = document.getElementById('skills-preview');
+      el.innerHTML = skills.length
+        ? skills.map(function(s){ return MB.skillTagHtml(s); }).join('')
+        : '<span style="color:var(--text3);font-size:13px">Enter skills above to preview...</span>';
+      updateComp();
+    }
+
+    function updateComp() {
+      var vals = [
+        document.getElementById('p-name').value,
+        document.getElementById('p-college').value,
+        document.getElementById('p-year').value,
+        document.getElementById('p-skills').value,
+        document.getElementById('p-domain').value
+      ];
+      var filled = vals.filter(function(v){ return v && v.trim(); }).length;
+      var pct = Math.round(filled / vals.length * 100);
+      document.getElementById('comp-bar').style.width = pct + '%';
+      document.getElementById('comp-pct').textContent = pct + '% complete';
+    }
+    ['p-name','p-college','p-year','p-domain','p-bio'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) { el.addEventListener('input', updateComp); el.addEventListener('change', updateComp); }
+    });
+
+    // Load profile
+    async function loadProfile() {
+      var resp = await MB.api('/students/profile');
+      if (!resp.ok) { MB.toast('Could not load profile', 'error'); return; }
+      var d = resp.data;
+      document.getElementById('p-name').value    = d.name    || '';
+      document.getElementById('p-email').value   = d.email   || '';
+      document.getElementById('p-college').value = d.college || '';
+      document.getElementById('p-bio').value     = d.bio     || '';
+      document.getElementById('p-skills').value  = d.skills  || '';
+      document.getElementById('p-interests').value = d.interests || '';
+
+      if (d.year_of_study) document.getElementById('p-year').value = String(d.year_of_study);
+
+      // Set domain dropdown
+      if (d.domain) {
+        var sel = document.getElementById('p-domain');
+        for (var i = 0; i < sel.options.length; i++) {
+          if (sel.options[i].text === d.domain || sel.options[i].value === d.domain) {
+            sel.selectedIndex = i; break;
+          }
+        }
+      }
+
+      // Set availability buttons
+      try {
+        var av = d.availability;
+        if (typeof av === 'string') av = JSON.parse(av || '[]');
+        if (Array.isArray(av)) {
+          selectedDays = av;
+          picker.querySelectorAll('button').forEach(function(btn) {
+            if (av.indexOf(btn.textContent) >= 0) {
+              btn.className = 'btn btn-primary btn-sm';
+              btn.style.cssText = 'min-width:50px;padding:5px 10px';
+            }
+          });
+        }
+      } catch(e) {}
+
+      // Resume
+      if (d.resume_path) {
+        document.getElementById('resume-status').innerHTML =
+          '<div class="alert alert-success" style="font-size:12px">Resume uploaded. ' +
+          '<a href="' + d.resume_path + '" target="_blank" style="color:var(--green)">View</a></div>';
+      }
+
+      updatePreview();
+      updateComp();
+    }
+
+    loadProfile();
+
+    // Save profile
+    document.getElementById('save-btn').addEventListener('click', async function() {
+      var btn = document.getElementById('save-btn');
+      var skills = document.getElementById('p-skills').value.trim();
+      var domain = document.getElementById('p-domain').value;
+
+      if (!skills) { MB.toast('Please enter at least one skill', 'error'); return; }
+      if (!domain) { MB.toast('Please select your primary domain', 'error'); return; }
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      var payload = {
+        name:         document.getElementById('p-name').value.trim(),
+        skills:       skills,
+        domain:       domain,
+        interests:    document.getElementById('p-interests').value.trim(),
+        bio:          document.getElementById('p-bio').value.trim(),
+        college:      document.getElementById('p-college').value.trim(),
+        availability: selectedDays
+      };
+
+      var yr = document.getElementById('p-year').value;
+      if (yr) payload.year_of_study = parseInt(yr);
+
+      var resp = await MB.api('/students/profile', { method: 'PUT', body: payload });
+
+      btn.disabled = false;
+      btn.textContent = 'Save Profile';
+
+      if (resp.ok) {
+        MB.toast('Profile saved! ✅', 'success');
+        MB.renderNavbar();
+      } else {
+        MB.toast(resp.error || 'Save failed — check your server terminal for the exact error', 'error');
+      }
+    });
+
+    // Resume upload
+    var resumeDrop = document.getElementById('resume-drop');
+    var resumeFile = document.getElementById('resume-file');
+    var uploadBtn  = document.getElementById('upload-btn');
+
+    resumeDrop.addEventListener('click', function(){ resumeFile.click(); });
+    resumeDrop.addEventListener('dragover', function(e){ e.preventDefault(); });
+    resumeDrop.addEventListener('drop', function(e){
+      e.preventDefault();
+      if (e.dataTransfer.files[0]) { resumeFile.files = e.dataTransfer.files; selectFile(e.dataTransfer.files[0]); }
+    });
+    resumeFile.addEventListener('change', function(){
+      if (resumeFile.files[0]) selectFile(resumeFile.files[0]);
+    });
+    function selectFile(f) {
+      document.getElementById('drop-label').textContent = 'Selected: ' + f.name;
+      uploadBtn.disabled = false;
+    }
+
+    uploadBtn.addEventListener('click', async function() {
+      if (!resumeFile.files[0]) return;
+      uploadBtn.disabled = true; uploadBtn.textContent = 'Uploading...';
+      var fd = new FormData(); fd.append('resume', resumeFile.files[0]);
+      var resp = await MB.api('/students/resume', { method: 'POST', formData: fd });
+      uploadBtn.disabled = false; uploadBtn.textContent = 'Upload Resume';
+      if (resp.ok) {
+        MB.toast('Resume uploaded! ✅', 'success');
+        document.getElementById('resume-status').innerHTML =
+          '<div class="alert alert-success" style="font-size:12px">Resume uploaded. ' +
+          '<a href="' + resp.data.path + '" target="_blank" style="color:var(--green)">View</a></div>';
+      } else {
+        MB.toast(resp.error || 'Upload failed', 'error');
+      }
+    });
+  </script>
+</body>
+</html>
